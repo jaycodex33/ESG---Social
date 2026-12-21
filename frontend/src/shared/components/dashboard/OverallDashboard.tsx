@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Calendar as CalendarIcon,
@@ -86,7 +86,7 @@ const isPoshCase = (r: EsgRecord) =>
   !isGrievance(r) &&
   (r.subModuleCode === 'POSH.C' || r.subModuleCode === 'POSH.T' || r.subModuleCode === 'POSH.I' || r.subModuleCode === 'POSH.A' || Boolean(r.complaintId));
 
-function useCountUp(target: number, refreshKey: number, duration = 700) {
+function useCountUp(target: number, refreshKey: number, duration = 1800) {
   const [val, setVal] = useState(0);
   useEffect(() => {
     let raf = 0;
@@ -138,7 +138,7 @@ const ChartCard: React.FC<{
       borderRadius: 14,
       padding: '18px',
       boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
-      animationDelay: `${index * 60}ms`,
+      animationDelay: `${220 + index * 200}ms`,
       ...style,
     }}
   >
@@ -175,7 +175,7 @@ function useSweep(mounted: boolean, deps: unknown[]) {
     let raf = 0;
     const t0 = performance.now();
     const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / 800);
+      const k = Math.min(1, (t - t0) / 2100);
       setP(1 - Math.pow(1 - k, 3));
       if (k < 1) raf = requestAnimationFrame(tick);
     };
@@ -290,7 +290,16 @@ const DonutChart: React.FC<{ segments: DonutSegment[]; mounted: boolean; centerL
           setPos(null);
         }}
       >
-        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+        <svg
+          width={SIZE}
+          height={SIZE}
+          viewBox={`0 0 ${SIZE} ${SIZE}`}
+          style={{
+            transform: mounted ? 'scale(1) rotate(0deg)' : 'scale(0.84) rotate(-32deg)',
+            opacity: mounted ? 1 : 0,
+            transition: 'transform 1800ms cubic-bezier(0.22, 1, 0.36, 1), opacity 900ms ease-out',
+          }}
+        >
           <circle cx={C} cy={C} r={(rO + rI) / 2} fill="none" stroke="#EEF2F7" strokeWidth={rO - rI} />
           {total > 0 &&
             arcs
@@ -328,7 +337,9 @@ const DonutChart: React.FC<{ segments: DonutSegment[]; mounted: boolean; centerL
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-[26px] font-bold leading-none text-[#0F172A]">
-            {hoverIdx !== null && segments[hoverIdx] ? segments[hoverIdx].value : total}
+            {hoverIdx !== null && segments[hoverIdx]
+              ? segments[hoverIdx].value
+              : Math.round(total * progress)}
           </span>
           <span className="mt-1 max-w-[104px] truncate text-[10px] font-semibold uppercase tracking-wide text-[#94A3B8]">
             {hoverIdx !== null && segments[hoverIdx] ? segments[hoverIdx].label : centerLabel || 'Total'}
@@ -343,8 +354,12 @@ const DonutChart: React.FC<{ segments: DonutSegment[]; mounted: boolean; centerL
           <button
             key={s.label}
             type="button"
-            className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155] transition-opacity hover:opacity-100"
-            style={{ opacity: 1 }}
+            className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155] transition-all duration-500 hover:opacity-100"
+            style={{
+              opacity: mounted ? 1 : 0,
+              transform: mounted ? 'translateY(0)' : 'translateY(6px)',
+              transitionDelay: `${280 + i * 110}ms`,
+            }}
             onMouseEnter={() => {
               setHoverIdx(i);
               setPos(null);
@@ -381,7 +396,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
 
   useEffect(() => {
     setMounted(false);
-    mountedTimer.current = window.setTimeout(() => setMounted(true), 60);
+    mountedTimer.current = window.setTimeout(() => setMounted(true), 380);
     return () => {
       if (mountedTimer.current) window.clearTimeout(mountedTimer.current);
     };
@@ -954,7 +969,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                 style={{
                   borderRadius: 12,
                   padding: '14px 18px',
-                  animationDelay: `${idx * 45}ms`,
+                  animationDelay: `${idx * 130}ms`,
                   gap: 14,
                 }}
               >
@@ -1033,7 +1048,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                       </span>
                     </div>
                     <div className="flex flex-col w-full max-w-[340px]">
-                      {[...openClosed].reverse().map((row) => (
+                      {[...openClosed].reverse().map((row, rowIdx) => (
                         <div
                           key={row.label}
                           className="group relative flex items-start gap-2 rounded-md px-1 py-1.5 transition-colors duration-150 hover:bg-[rgba(148,163,184,0.16)]"
@@ -1060,7 +1075,8 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                                 minWidth: row.closed > 0 ? 22 : 0,
                                 backgroundColor: '#10B981',
                                 borderRadius: '0 5px 5px 0',
-                                transition: 'width 750ms ease-out',
+                                transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                transitionDelay: `${rowIdx * 160}ms`,
                               }}
                             >
                               {row.closed > 0 && <span className="w-full text-center text-[12px] font-bold text-white">{row.closed}</span>}
@@ -1072,7 +1088,8 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                                 minWidth: row.open > 0 ? 22 : 0,
                                 backgroundColor: '#F59E0B',
                                 borderRadius: '0 5px 5px 0',
-                                transition: 'width 750ms ease-out',
+                                transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                transitionDelay: `${rowIdx * 160 + 90}ms`,
                               }}
                             >
                               {row.open > 0 && <span className="w-full text-center text-[12px] font-bold text-white">{row.open}</span>}
@@ -1115,7 +1132,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                 <ChartCard title="Social & Welfare Distribution" index={nextIdx()} plainTitle showDrag pdfId="social" className="h-full">
                   <div className="flex-1 flex flex-col items-center justify-center gap-2 w-full">
                     <div className="flex flex-col gap-1 w-full max-w-[380px]">
-                      {socialWelfareRows.map((row) => (
+                      {socialWelfareRows.map((row, rowIdx) => (
                         <div
                           key={row.label}
                           className="group relative flex items-center gap-2 rounded-md px-1 py-1.5 transition-colors duration-150 hover:bg-[rgba(148,163,184,0.18)]"
@@ -1143,12 +1160,17 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                                 maxWidth: '92%',
                                 backgroundColor: row.color,
                                 borderRadius: '0 5px 5px 0',
-                                transition: 'width 750ms ease-out',
+                                transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                transitionDelay: `${rowIdx * 160}ms`,
                               }}
                             />
                             <span
-                              className="absolute top-1/2 -translate-y-1/2 text-[13px] font-bold text-[#0F172A]"
-                              style={{ left: `min(calc(${(row.value / swAxis.axisMax) * 100}% + 8px), calc(100% - 14px))` }}
+                              className="absolute top-1/2 -translate-y-1/2 text-[13px] font-bold text-[#0F172A] transition-opacity duration-500"
+                              style={{
+                                left: `min(calc(${(row.value / swAxis.axisMax) * 100}% + 8px), calc(100% - 14px))`,
+                                opacity: mounted ? 1 : 0,
+                                transitionDelay: `${420 + rowIdx * 160}ms`,
+                              }}
                             >
                               {row.value}
                             </span>

@@ -16,6 +16,8 @@ import { AddDataModal } from './shared/components/modals/AddDataModal';
 import { RecordDetailModal } from './shared/components/modals/RecordDetailModal';
 import { Toast } from './shared/components/common/Toast';
 import { AuthModal, AuthMode } from './shared/components/auth/AuthModal';
+import { AuthLoadingScreen } from './shared/components/auth/AuthLoadingScreen';
+import { LoginPage } from './shared/components/auth/LoginPage';
 import { EsgMainPortal } from './shared/components/landing/EsgMainPortal';
 import { GrievanceManagementPage } from './components/posh-management/GrievanceManagementPage';
 import { MobileGrievanceForm } from './components/posh-management/MobileGrievanceForm';
@@ -63,6 +65,8 @@ export function App() {
   const [tableScopeFilter, setTableScopeFilter] = useState<string>('ALL');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isModuleLoading, setIsModuleLoading] = useState(false);
+  const [authTransitionMode, setAuthTransitionMode] = useState<'signin' | 'signup' | null>(null);
+  const authTransitionTimerRef = useRef<number | null>(null);
   const prevNavRef = useRef<{ module: ModuleId; sub: string | null }>({
     module: 'employeeWelfare',
     sub: null,
@@ -151,6 +155,26 @@ export function App() {
     setPendingModule(null);
   };
 
+  useEffect(() => {
+    return () => {
+      if (authTransitionTimerRef.current !== null) {
+        window.clearTimeout(authTransitionTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerAuthTransition = (mode: 'signin' | 'signup', welcomeMsg: string) => {
+    if (authTransitionTimerRef.current !== null) {
+      window.clearTimeout(authTransitionTimerRef.current);
+    }
+    setAuthTransitionMode(mode);
+    authTransitionTimerRef.current = window.setTimeout(() => {
+      setAuthTransitionMode(null);
+      authTransitionTimerRef.current = null;
+      setToastMessage(welcomeMsg);
+    }, 1700);
+  };
+
   const handleOpenAuth = (mode: AuthMode, context?: string, targetModule?: ModuleId) => {
     setAuthMode(mode);
     setAuthContext(context || null);
@@ -158,12 +182,12 @@ export function App() {
     setAuthModalOpen(true);
   };
 
-  const handleSignIn = async (email: string, password: string) => {
-    const res = await signIn(email, password);
+  const handleSignIn = async (email: string, password: string, rememberMe = true) => {
+    const res = await signIn(email, password, rememberMe);
     if (res.ok && res.user) {
       setAuthModalOpen(false);
       redirectToModulesAfterAuth(pendingModule);
-      setToastMessage(`Welcome back, ${res.user.fullName}.`);
+      triggerAuthTransition('signin', `Welcome back, ${res.user.fullName}.`);
     }
     return res;
   };
@@ -180,12 +204,17 @@ export function App() {
     if (res.ok && res.user) {
       setAuthModalOpen(false);
       redirectToModulesAfterAuth(pendingModule);
-      setToastMessage(`Welcome to SUSTAIN 360, ${res.user.fullName}.`);
+      triggerAuthTransition('signup', `Welcome to SUSTAIN 360, ${res.user.fullName}.`);
     }
     return res;
   };
 
   const handleSignOut = () => {
+    if (authTransitionTimerRef.current !== null) {
+      window.clearTimeout(authTransitionTimerRef.current);
+      authTransitionTimerRef.current = null;
+    }
+    setAuthTransitionMode(null);
     signOut();
     setSurface('portal');
     setToastMessage('Signed out safely.');
@@ -393,8 +422,16 @@ export function App() {
           onNotify={(msg) => setToastMessage(msg)}
         />
       ) : (
+        !user ? (
+          <LoginPage
+            onSignIn={handleSignIn}
+            onSignUp={handleSignUp}
+          />
+        ) : authTransitionMode ? (
+          <AuthLoadingScreen mode={authTransitionMode} userName={user.fullName} />
+        ) : (
         <div
-          className="flex min-h-screen flex-col text-slate-900 lg:flex-row"
+          className="module-fade-in flex min-h-screen flex-col text-slate-900 lg:flex-row"
           style={{ height: '100vh', maxHeight: '100vh', overflow: 'hidden' }}
         >
           {/* Left Sidebar: LOGO + DASHBOARD + SOCIAL dropdown */}
@@ -812,6 +849,7 @@ export function App() {
             onClose={() => setSelectedRecord(null)}
           />
         </div>
+        )
       )}
 
       <AuthModal

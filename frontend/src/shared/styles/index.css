@@ -281,7 +281,7 @@
 @keyframes dashFadeUp {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(22px);
   }
   to {
     opacity: 1;
@@ -290,7 +290,7 @@
 }
 
 .dash-fade-up {
-  animation: dashFadeUp 400ms ease-out both;
+  animation: dashFadeUp 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes bannerSlideDown {
@@ -484,4 +484,23 @@ select option {
 /* Left section fade-in/slide-in entrance */
 .header-left-section {
   animation: headerSlideIn 0.8s ease-out forwards;
+}
+
+@keyframes loginLoadingFill {
+  0% {
+    width: 6%;
+  }
+  45% {
+    width: 58%;
+  }
+  85% {
+    width: 90%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.login-loading-bar {
+  animation: loginLoadingFill 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
