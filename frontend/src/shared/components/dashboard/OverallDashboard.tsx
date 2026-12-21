@@ -1,0 +1,1222 @@
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Calendar as CalendarIcon,
+  CheckCircle2,
+  ChevronDown,
+  Eye,
+  FileDown,
+  FileText,
+  GripVertical,
+  HandHeart,
+  HeartHandshake,
+  LayoutDashboard,
+  ListFilter,
+  Radar,
+  RefreshCw,
+  Scale,
+  Siren,
+  Users,
+  UserCheck,
+} from 'lucide-react';
+import { EsgRecord, ModuleId } from '../../types/esg';
+import { AuthUser } from '../../hooks/useAuth';
+import { createPortal } from 'react-dom';
+import { jsPDF } from 'jspdf';
+import html2canvas from 'html2canvas';
+import { AnimatedSelect } from '../common/AnimatedSelect';
+
+interface OverallDashboardProps {
+  recordsByModule: Record<ModuleId, EsgRecord[]>;
+  user?: AuthUser | null;
+  onExportAllCsv?: () => void;
+  onExportAllPdf?: () => void;
+  onNotify?: (message: string) => void;
+  onSelectModule?: (id: ModuleId) => void;
+}
+
+const GREEN = '#063626';
+const EMERALD = '#10B981';
+const TEAL = '#0D9488';
+const AMBER = '#F59E0B';
+const BLUE = '#2563EB';
+const SLATE = '#94A3B8';
+
+const recStr = (r: EsgRecord, ...keys: string[]) => {
+  for (const k of keys) {
+    const v = r[k];
+    if (v != null && String(v).trim() !== '') return String(v);
+  }
+  return '';
+};
+
+const recDate = (r: EsgRecord) =>
+  recStr(
+    r,
+    'incidentDateTime',
+    'observationDateTime',
+    'reportedDateTime',
+    'benefitDate',
+    'welfareDate',
+    'distributionDate',
+    'complaintDate',
+    'grievanceDate',
+    'registrationDate',
+    'dateOfJoining',
+    'joiningDate',
+    'hireDate',
+    'incidentDate',
+    'observationDate',
+    'reportedDate',
+    'date',
+    'createdAt'
+  );
+
+const statusOf = (r: EsgRecord) =>
+  recStr(r, 'investigationStatus', 'capaStatus', 'complaintStatus', 'grievanceStatus', 'actionStatus', 'status', 'employmentStatus');
+
+const isClosedRec = (r: EsgRecord) => /closed|resolved|completed/i.test(statusOf(r));
+const isOpenRec = (r: EsgRecord) => !isClosedRec(r);
+
+const isBbo = (r: EsgRecord) => r.subModuleCode === 'SAF.B';
+const isNearMiss = (r: EsgRecord) => r.subModuleCode === 'SAF.N' || Boolean(r.nearMissId);
+const isIncident = (r: EsgRecord) => r.subModuleCode === 'SAF.A' || Boolean(r.incidentId);
+const isGrievance = (r: EsgRecord) => r.subModuleCode === 'POSH.G' || Boolean(r.grievanceId);
+const isPoshCase = (r: EsgRecord) =>
+  !isGrievance(r) &&
+  (r.subModuleCode === 'POSH.C' || r.subModuleCode === 'POSH.T' || r.subModuleCode === 'POSH.I' || r.subModuleCode === 'POSH.A' || Boolean(r.complaintId));
+
+function useCountUp(target: number, refreshKey: number, duration = 700) {
+  const [val, setVal] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setVal(target * eased);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, refreshKey, duration]);
+  return val;
+}
+
+const CountUp: React.FC<{ value: number; refreshKey: number }> = ({ value, refreshKey }) => {
+  const v = useCountUp(value, refreshKey);
+  return <span>{Math.round(v).toLocaleString('en-IN')}</span>;
+};
+
+const axisTicks = (maxVal: number, mode: 'half' | 'int') => {
+  const m = Math.max(1, maxVal);
+  const step = mode === 'half' ? (m <= 3 ? 0.5 : m <= 10 ? 1 : Math.ceil(m / 5)) : m <= 4 ? 1 : Math.ceil(m / 4);
+  const count = Math.max(2, Math.ceil(m / step));
+  const axisMax = step * count;
+  const ticks = Array.from({ length: count + 1 }, (_, i) => +(i * step).toFixed(2));
+  return { ticks, axisMax };
+};
+
+const ChartCard: React.FC<{
+  title: string;
+  index: number;
+  children: React.ReactNode;
+  style?: React.CSSProperties;
+  plainTitle?: boolean;
+  showDrag?: boolean;
+  pdfId?: string;
+  className?: string;
+}> = ({ title, index, children, style, plainTitle, showDrag, pdfId, className }) => (
+  <div
+    data-pdf={pdfId}
+    className={`dash-fade-up bg-white ${className || ''}`}
+    style={{
+      position: 'relative',
+      display: 'flex',
+      flexDirection: 'column',
+      border: '1px solid #E2E8F0',
+      borderRadius: 14,
+      padding: '18px',
+      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+      animationDelay: `${index * 60}ms`,
+      ...style,
+    }}
+  >
+    <h3 className={plainTitle ? 'mb-3.5 text-[15px] font-bold text-[#0F172A]' : 'mb-3.5 text-[13px] font-bold uppercase tracking-wide text-[#0F172A]'}>
+      {title}
+    </h3>
+    {showDrag && <GripVertical className="absolute right-3 top-3 h-4 w-4 text-[#94A3B8]" />}
+    <div className="flex min-h-0 flex-1 flex-col justify-center">{children}</div>
+  </div>
+);
+
+const polar = (cx: number, cy: number, r: number, frac: number) => {
+  const a = ((-90 + frac * 360) * Math.PI) / 180;
+  return [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const;
+};
+
+const annularPath = (cx: number, cy: number, rO: number, rI: number, f0: number, f1: number) => {
+  if (f1 - f0 <= 0) return '';
+  const [x0, y0] = polar(cx, cy, rO, f0);
+  const [x1, y1] = polar(cx, cy, rO, f1);
+  const [x2, y2] = polar(cx, cy, rI, f1);
+  const [x3, y3] = polar(cx, cy, rI, f0);
+  const large = f1 - f0 > 0.5 ? 1 : 0;
+  return `M ${x0} ${y0} A ${rO} ${rO} 0 ${large} 1 ${x1} ${y1} L ${x2} ${y2} A ${rI} ${rI} 0 ${large} 0 ${x3} ${y3} Z`;
+};
+
+function useSweep(mounted: boolean, deps: unknown[]) {
+  const [p, setP] = useState(0);
+  useEffect(() => {
+    if (!mounted) {
+      setP(0);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / 800);
+      setP(1 - Math.pow(1 - k, 3));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, ...deps]);
+  return p;
+}
+
+interface DonutSegment {
+  label: string;
+  value: number;
+  color: string;
+}
+
+const SliceTooltip: React.FC<{
+  seg: DonutSegment;
+  total: number;
+  style?: React.CSSProperties;
+  innerRef?: (el: HTMLDivElement | null) => void;
+}> = ({ seg, total, style, innerRef }) => (
+  <div
+    ref={innerRef}
+    className="pointer-events-none whitespace-nowrap"
+    style={{
+      position: 'fixed',
+      left: 0,
+      top: 0,
+      backgroundColor: '#FFFFFF',
+      border: '1px solid #E2E8F0',
+      borderRadius: 10,
+      padding: '10px 14px',
+      boxShadow: '0 8px 20px rgba(15, 23, 42, 0.12)',
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+      opacity: 1,
+      zIndex: 9999,
+      whiteSpace: 'nowrap',
+      minWidth: 'max-content',
+      transition: 'transform 60ms linear',
+      willChange: 'transform',
+      ...style,
+    }}
+  >
+    <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A' }}>{seg.label}</div>
+    <div className="mt-0.5 flex items-center gap-1.5" style={{ fontSize: 12, color: '#475569' }}>
+      <span style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: seg.color, display: 'inline-block' }} />
+      Count:<span className="font-bold" style={{ color: '#0F172A' }}>{seg.value}</span>({total > 0 ? ((seg.value / total) * 100).toFixed(2) : '0.00'}%)
+    </div>
+  </div>
+);
+
+const DonutChart: React.FC<{ segments: DonutSegment[]; mounted: boolean; centerLabel?: string }> = ({
+  segments,
+  mounted,
+  centerLabel,
+}) => {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [tipSize, setTipSize] = useState({ w: 180, h: 64 });
+  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const measureTip = (el: HTMLDivElement | null) => {
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (Math.abs(r.width - tipSize.w) > 1 || Math.abs(r.height - tipSize.h) > 1) {
+      setTipSize({ w: r.width, h: r.height });
+    }
+  };
+  const progress = useSweep(mounted, [segments]);
+  const total = segments.reduce((a, s) => a + s.value, 0);
+  const SIZE = 230;
+  const C = 115;
+  const rO = 106;
+  const rI = 70;
+  let acc = 0;
+  const arcs = segments.map((s) => {
+    const frac = total > 0 ? s.value / total : 0;
+    const start = acc;
+    acc += frac;
+    return { ...s, frac, start };
+  });
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  let tipLeft = 8;
+  let tipTop = 8;
+  if (pos) {
+    tipLeft = Math.max(8, Math.min(pos.x + 14, vw - tipSize.w - 8));
+    tipTop = pos.y - tipSize.h - 12;
+    if (tipTop < 8) tipTop = Math.min(pos.y + 16, vh - tipSize.h - 8);
+  } else if (anchorRect) {
+    tipLeft = Math.max(8, Math.min(anchorRect.left + anchorRect.width / 2 - tipSize.w / 2, vw - tipSize.w - 8));
+    tipTop = Math.max(8, anchorRect.top - tipSize.h - 10);
+  }
+  const tipStyle: React.CSSProperties = {
+    left: 0,
+    top: 0,
+    transform: `translate(${tipLeft}px, ${tipTop}px)`,
+  };
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3">
+      <div
+        ref={wrapRef}
+        className="group relative"
+        style={{ width: SIZE, height: SIZE }}
+        onMouseMove={(e) => {
+          setPos({ x: e.clientX, y: e.clientY });
+        }}
+        onMouseLeave={() => {
+          setHoverIdx(null);
+          setPos(null);
+        }}
+      >
+        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+          <circle cx={C} cy={C} r={(rO + rI) / 2} fill="none" stroke="#EEF2F7" strokeWidth={rO - rI} />
+          {total > 0 &&
+            arcs
+              .filter((a) => a.frac > 0)
+              .map((a, i) => {
+                const end = a.start + a.frac * progress;
+                const full = a.frac * progress >= 0.999;
+                return (
+                  <g
+                    key={a.label}
+                    style={{
+                      transform: 'none',
+                      opacity: 1,
+                      transition: 'opacity 150ms ease',
+                      cursor: 'pointer',
+                    }}
+                    onMouseEnter={() => setHoverIdx(i)}
+                    onMouseLeave={() => setHoverIdx(null)}
+                  >
+                    {full ? (
+                      <circle
+                        cx={C}
+                        cy={C}
+                        r={(rO + rI) / 2}
+                        fill="none"
+                        stroke={a.color}
+                        strokeWidth={rO - rI}
+                      />
+                    ) : (
+                      <path d={annularPath(C, C, rO, rI, a.start, end)} fill={a.color} />
+                    )}
+                  </g>
+                );
+              })}
+        </svg>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-[26px] font-bold leading-none text-[#0F172A]">
+            {hoverIdx !== null && segments[hoverIdx] ? segments[hoverIdx].value : total}
+          </span>
+          <span className="mt-1 max-w-[104px] truncate text-[10px] font-semibold uppercase tracking-wide text-[#94A3B8]">
+            {hoverIdx !== null && segments[hoverIdx] ? segments[hoverIdx].label : centerLabel || 'Total'}
+          </span>
+        </div>
+        {hoverIdx !== null &&
+          segments[hoverIdx] &&
+          createPortal(<SliceTooltip seg={segments[hoverIdx]} total={total} style={tipStyle} innerRef={measureTip} />, document.body)}
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+        {segments.map((s, i) => (
+          <button
+            key={s.label}
+            type="button"
+            className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155] transition-opacity hover:opacity-100"
+            style={{ opacity: 1 }}
+            onMouseEnter={() => {
+              setHoverIdx(i);
+              setPos(null);
+              setAnchorRect(wrapRef.current?.getBoundingClientRect() ?? null);
+            }}
+            onMouseLeave={() => setHoverIdx(null)}
+          >
+            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: s.color }} />
+            {s.label}
+            <span className="font-bold text-[#0F172A]">{s.value}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const BASE_SITES = ['North Warehouse Site A', 'Main Manufacturing Plant', 'Chemical Storage Bay', 'Admin & Utility Block', 'Packaging Unit B'];
+
+export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByModule, onNotify }) => {
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [year, setYear] = useState('2026');
+  const [site, setSite] = useState('All Sites');
+  const [chartFilter, setChartFilter] = useState('All Charts');
+  const [dateOpen, setDateOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState(0);
+  const pdfRunningRef = useRef(false);
+  const mountedTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    setMounted(false);
+    mountedTimer.current = window.setTimeout(() => setMounted(true), 60);
+    return () => {
+      if (mountedTimer.current) window.clearTimeout(mountedTimer.current);
+    };
+  }, [refreshKey]);
+
+  const allBucketRecords = useMemo(() => Object.values(recordsByModule).flat(), [recordsByModule]);
+
+  const sites = useMemo(() => {
+    const set = new Set<string>(BASE_SITES);
+    allBucketRecords.forEach((r) => {
+      const s = recStr(r, 'siteLocation', 'site', 'sitePlant', 'siteName');
+      if (s) set.add(s.trim());
+    });
+    return ['All Sites', ...Array.from(set).sort()];
+  }, [allBucketRecords]);
+
+  const passesFilters = (r: EsgRecord) => {
+    const d = recDate(r);
+    if (year && d && !d.startsWith(year)) return false;
+    if (startDate && d && d.slice(0, 10) < startDate) return false;
+    if (endDate && d && d.slice(0, 10) > endDate) return false;
+    if (site !== 'All Sites' && recStr(r, 'siteLocation', 'site', 'sitePlant', 'siteName') !== site) return false;
+    return true;
+  };
+
+  const applyFilters = (list: EsgRecord[]) => list.filter(passesFilters);
+
+  const employees = useMemo(() => {
+    const list = [
+      ...(recordsByModule.employeeDetails || []),
+      ...(recordsByModule.employeeWelfare || []).filter(
+        (r) => r.subModuleCode === 'EMP.D' || r.fullName || r.employeeId
+      ),
+    ].filter((r, i, arr) => arr.findIndex((x) => x.id === r.id) === i);
+    return applyFilters(list);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordsByModule, year, startDate, endDate, site]);
+
+  const welfare = useMemo(
+    () => applyFilters((recordsByModule.employeeWelfare || []).filter((r) => r.subModuleCode === 'WEL')),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recordsByModule, year, startDate, endDate, site]
+  );
+
+  const sustainability = useMemo(
+    () => applyFilters(recordsByModule.sustainability || []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recordsByModule, year, startDate, endDate, site]
+  );
+
+  const safetyFiltered = useMemo(
+    () => applyFilters(recordsByModule.safety || []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recordsByModule, year, startDate, endDate, site]
+  );
+  const incidents = useMemo(() => safetyFiltered.filter(isIncident), [safetyFiltered]);
+  const nearMiss = useMemo(() => safetyFiltered.filter(isNearMiss), [safetyFiltered]);
+  const bbo = useMemo(() => safetyFiltered.filter(isBbo), [safetyFiltered]);
+
+  const poshFiltered = useMemo(
+    () => applyFilters(recordsByModule.posh || []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recordsByModule, year, startDate, endDate, site]
+  );
+  const grievances = useMemo(() => poshFiltered.filter(isGrievance), [poshFiltered]);
+  const poshCases = useMemo(() => poshFiltered.filter(isPoshCase), [poshFiltered]);
+
+  const totalRecords = useMemo(
+    () => Object.values(recordsByModule).flat().filter(passesFilters).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recordsByModule, year, startDate, endDate, site]
+  );
+
+  const activeWorkforce = employees.filter((r) => {
+    const s = recStr(r, 'employmentStatus', 'status', 'employeeStatus').toLowerCase();
+    return s === '' || (s.includes('active') && !s.includes('inactive'));
+  }).length;
+
+  const actionUniverse = [...safetyFiltered, ...poshCases, ...grievances];
+  const openActions = actionUniverse.filter(isOpenRec).length;
+  const closedActions = actionUniverse.filter(isClosedRec).length;
+
+  const openSafety = [...bbo, ...nearMiss, ...incidents].filter(isOpenRec).length;
+  const openPoshGrievance = [...poshCases, ...grievances].filter(isOpenRec).length;
+  const focusParts: string[] = [];
+  if (bbo.filter(isOpenRec).length > 0) focusParts.push('BBO');
+  if (nearMiss.filter(isOpenRec).length > 0) focusParts.push('Near Miss');
+  if (incidents.filter(isOpenRec).length > 0) focusParts.push('Incident Report');
+  if (openPoshGrievance > 0) focusParts.push('POSH / Grievance');
+
+  const kpis = [
+    { label: 'Total Employees', caption: 'Registered Workforce', value: employees.length, icon: Users, bg: '#EFF6FF', badgeBorder: '#DBEAFE', color: '#2563EB' },
+    { label: 'Active Workforce', caption: 'Currently Active Staff', value: activeWorkforce, icon: UserCheck, bg: '#ECFDF5', badgeBorder: '#D1FAE5', color: '#059669' },
+    { label: 'Employee Welfare', caption: 'Welfare Programs & Claims', value: welfare.length, icon: HeartHandshake, bg: '#FFF1F2', badgeBorder: '#FFE4E6', color: '#E11D48' },
+    { label: 'CSR & Diversity', caption: 'Social & Inclusion Initiatives', value: sustainability.length, icon: HandHeart, bg: '#F5F3FF', badgeBorder: '#EDE9FE', color: '#7C3AED' },
+    { label: 'Grievances', caption: 'Total Cases Logged', value: grievances.length, icon: Scale, bg: '#EEF2FF', badgeBorder: '#E0E7FF', color: '#4F46E5' },
+    { label: 'Total Incidents', caption: 'Workplace Incident Reports', value: incidents.length, icon: Siren, bg: '#FEF2F2', badgeBorder: '#FEE2E2', color: '#DC2626' },
+    { label: 'BBO Observations', caption: 'Behavior Based Safety', value: bbo.length, icon: Eye, bg: '#ECFEFF', badgeBorder: '#CFFAFE', color: '#0891B2' },
+    { label: 'Near Miss', caption: 'Reported Potential Hazards', value: nearMiss.length, icon: Radar, bg: '#FFF7ED', badgeBorder: '#FFEDD5', color: '#EA580C' },
+    { label: 'Open Actions', caption: 'Pending Closure Across Modules', value: openActions, icon: AlertTriangle, bg: '#FFFBEB', badgeBorder: '#FEF3C7', color: '#D97706' },
+    { label: 'Closed Actions', caption: 'Resolved & Verified Items', value: closedActions, icon: CheckCircle2, bg: '#F0FDF4', badgeBorder: '#DCFCE7', color: '#16A34A' },
+  ];
+
+  const deptSegments = useMemo<DonutSegment[]>(() => {
+    const map = new Map<string, number>();
+    employees.forEach((r) => {
+      const d = recStr(r, 'department', 'deptName') || 'Unspecified';
+      map.set(d, (map.get(d) || 0) + 1);
+    });
+    const sorted = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
+    const colors = [GREEN, EMERALD, TEAL, AMBER, BLUE, SLATE];
+    const top = sorted.slice(0, 5);
+    const other = sorted.slice(5).reduce((a, [, v]) => a + v, 0);
+    const segs = top.map(([label, value], i) => ({ label, value, color: colors[i] }));
+    if (other > 0) segs.push({ label: 'Other', value: other, color: SLATE });
+    return segs;
+  }, [employees]);
+
+  const genderSegments = useMemo<DonutSegment[]>(() => {
+    const male = employees.filter((r) => recStr(r, 'gender') === 'Male').length;
+    const female = employees.filter((r) => recStr(r, 'gender') === 'Female').length;
+    const others = employees.filter((r) => {
+      const g = recStr(r, 'gender').toLowerCase();
+      return g !== 'male' && g !== 'female' && g !== '';
+    }).length;
+    const total = male + female + others;
+    return total > 0
+      ? [
+          { label: 'Male', value: male, color: '#dc2626' },
+          { label: 'Female', value: female, color: '#eab308' },
+          { label: 'Others', value: others, color: '#94a3b8' },
+        ].filter((s) => s.value > 0)
+      : [];
+  }, [employees]);
+
+  const openClosed = useMemo(() => {
+    const rows: { label: string; closed: number; open: number }[] = [
+      { label: 'BBO', closed: bbo.filter(isClosedRec).length, open: bbo.filter(isOpenRec).length },
+      { label: 'Near Miss', closed: nearMiss.filter(isClosedRec).length, open: nearMiss.filter(isOpenRec).length },
+      { label: 'Incidents', closed: incidents.filter(isClosedRec).length, open: incidents.filter(isOpenRec).length },
+      { label: 'POSH', closed: poshCases.filter(isClosedRec).length, open: poshCases.filter(isOpenRec).length },
+      { label: 'Grievance', closed: grievances.filter(isClosedRec).length, open: grievances.filter(isOpenRec).length },
+    ];
+    return rows;
+  }, [bbo, nearMiss, incidents, poshCases, grievances]);
+
+  const socialWelfareRows = useMemo(() => {
+    const byCode = (code: string) => sustainability.filter((r) => r.subModuleCode === code).length;
+    return [
+      { label: 'Employee Welfare', value: welfare.length, color: '#4F46E5' },
+      { label: 'Equal Pay', value: byCode('SPM.E'), color: '#2563EB' },
+      { label: 'CSR Activities', value: byCode('SPM.C'), color: '#10B981' },
+      { label: 'Community Impact', value: byCode('SPM.I'), color: '#EF4444' },
+    ];
+  }, [sustainability, welfare]);
+
+  const handleRefresh = () => {
+    setSpinning(true);
+    setRefreshKey((k) => k + 1);
+    window.setTimeout(() => setSpinning(false), 650);
+  };
+
+  const generateDashboardPdf = async () => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const fileStamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+    const headerTs = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const W = 297;
+    const M = 12;
+    const CW = W - M * 2;
+
+    const addChrome = (page: number) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(100, 116, 139);
+      doc.text('SUSTAIN 360 - Dashboard', M, 12);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.text(`Exported on: ${headerTs}`, W - M, 12, { align: 'right' });
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.4);
+      doc.line(M, 15, W - M, 15);
+      doc.setFontSize(8);
+      doc.setTextColor(148, 163, 184);
+      doc.text(`SUSTAIN 360 Executive Dashboard | ${page}/4`, W - M, 204, { align: 'right' });
+    };
+
+    const capture = async (id: string) => {
+      const el = document.querySelector(`[data-pdf="${id}"]`) as HTMLElement | null;
+      if (!el) return null;
+      try {
+        return await html2canvas(el, { scale: 2, backgroundColor: '#FFFFFF', logging: false });
+      } catch {
+        return null;
+      }
+    };
+
+    const addCardImage = (canvas: HTMLCanvasElement | null, x: number, y: number, maxW: number, maxH: number) => {
+      if (!canvas) return;
+      let w = maxW;
+      let h = (canvas.height / canvas.width) * w;
+      if (h > maxH) {
+        h = maxH;
+        w = (canvas.width / canvas.height) * h;
+      }
+      const px = x + (maxW - w) / 2;
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.4);
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(px, y, w, h, 3, 3, 'FD');
+      doc.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', px, y, w, h);
+    };
+
+    // Page 1 — Banner + KPIs (vector)
+    addChrome(1);
+    doc.setFillColor(6, 54, 38);
+    doc.roundedRect(M, 19, CW, 27, 3, 3, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text('SUSTAIN 360 - Comprehensive ESG & Safety Analysis', M + 6, 28);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(203, 213, 225);
+    doc.text('Your organization is maintaining strong ESG & workforce safety compliance across active sites.', M + 6, 34.5);
+    const focusText =
+      openSafety + openPoshGrievance > 0
+        ? `${openSafety + openPoshGrievance} open ${openSafety + openPoshGrievance === 1 ? 'item needs' : 'items need'} attention${focusParts.length > 0 ? ` with key focus areas in ${focusParts.join(', ')}` : ''}.`
+        : 'No outstanding actions require escalation at this time.';
+    doc.text(focusText, M + 6, 40);
+    doc.setDrawColor(52, 110, 88);
+    doc.setLineWidth(0.4);
+    doc.line(W - M - 42, 24, W - M - 42, 41);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(17);
+    doc.setTextColor(255, 255, 255);
+    doc.text(totalRecords.toLocaleString('en-IN'), W - M - 6, 33, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(203, 213, 225);
+    doc.text('TOTAL RECORDS', W - M - 6, 39, { align: 'right' });
+
+    doc.setFillColor(6, 54, 38);
+    doc.rect(M, 52, 3.2, 3.2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text('Key Performance Indicators', M + 5.5, 55);
+
+    const pdfLabels = [
+      'Total Employees',
+      'Active Staff',
+      'Employee Welfare',
+      'CSR & Diversity',
+      'POSH & Grievance',
+      'Total Incidents',
+      'BBO',
+      'Near Miss',
+      'Open Actions',
+      'Closed Actions',
+    ];
+    const cardW = (CW - 16) / 5;
+    const cardH = 27;
+    kpis.forEach((k, idx) => {
+      const col = idx % 5;
+      const row = Math.floor(idx / 5);
+      const x = M + col * (cardW + 4);
+      const y = 60 + row * (cardH + 4);
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.4);
+      doc.roundedRect(x, y, cardW, cardH, 2, 2, 'FD');
+      const hexToRgb = (hex: string) => [
+        parseInt(hex.slice(1, 3), 16),
+        parseInt(hex.slice(3, 5), 16),
+        parseInt(hex.slice(5, 7), 16),
+      ] as const;
+      const [br, bgc, bb] = hexToRgb(k.bg);
+      const [cr, cg, cb] = hexToRgb(k.color);
+      doc.setFillColor(br, bgc, bb);
+      doc.roundedRect(x + cardW - 12, y + 3, 8.5, 8.5, 2, 2, 'F');
+      const initials = (pdfLabels[idx] || k.label)
+        .split(' ')
+        .map((w) => w[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(cr, cg, cb);
+      doc.text(initials, x + cardW - 7.75, y + 8.6, { align: 'center' });
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text((pdfLabels[idx] || k.label).toUpperCase(), x + 3.5, y + 7);
+      doc.setFontSize(16);
+      doc.setTextColor(15, 23, 42);
+      doc.text(k.value.toLocaleString('en-IN'), x + 3.5, y + 16.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      const capLines = doc.splitTextToSize(k.caption, cardW - 7) as string[];
+      doc.text(capLines.slice(0, 2), x + 3.5, y + 21.5);
+    });
+
+    const [cWorkforce, cOpenClosed, cSocial, cBbo, cSeverity, cNearMiss, cMonthly, cInjury, cCompliance] = await Promise.all([
+      capture('workforce'),
+      capture('openclosed'),
+      capture('social'),
+      capture('bbo'),
+      capture('severity'),
+      capture('nearmiss'),
+      capture('monthly'),
+      capture('injury'),
+      capture('compliance'),
+    ]);
+
+    // Page 2 — Workforce & Status (3-card row)
+    doc.addPage();
+    addChrome(2);
+    const colW = (CW - 8) / 3;
+    addCardImage(cWorkforce, M, 22, colW, 165);
+    addCardImage(cOpenClosed, M + colW + 4, 22, colW, 165);
+    addCardImage(cSocial, M + (colW + 4) * 2, 22, colW, 165);
+
+    // Page 3 — Safety breakdown + monthly trends
+    doc.addPage();
+    addChrome(3);
+    addCardImage(cBbo, M, 22, colW, 84);
+    addCardImage(cSeverity, M + colW + 4, 22, colW, 84);
+    addCardImage(cNearMiss, M + (colW + 4) * 2, 22, colW, 84);
+    addCardImage(cMonthly, M, 110, CW, 86);
+
+    // Page 4 — Injury analysis & overall compliance
+    doc.addPage();
+    addChrome(4);
+    addCardImage(cInjury, M, 22, 160, 170);
+    addCardImage(cCompliance, M + 164, 22, CW - 164, 170);
+
+    doc.save(`SUSTAIN_360_Dashboard_${fileStamp}.pdf`);
+  };
+
+  const handleExportPdf = async () => {
+    if (pdfRunningRef.current) return;
+    pdfRunningRef.current = true;
+    setPdfOpen(true);
+    setPdfProgress(0);
+    const t0 = performance.now();
+    await new Promise<void>((resolve) => {
+      const iv = window.setInterval(() => {
+        const p = Math.min(100, ((performance.now() - t0) / 5000) * 100);
+        setPdfProgress(p);
+        if (p >= 100) {
+          window.clearInterval(iv);
+          resolve();
+        }
+      }, 50);
+    });
+    try {
+      await generateDashboardPdf();
+      onNotify?.('Dashboard PDF downloaded successfully!');
+    } catch {
+      onNotify?.('Failed to generate PDF. Please try again.');
+    }
+    setPdfOpen(false);
+    pdfRunningRef.current = false;
+  };
+
+  const resetFilters = () => {
+    setStartDate('');
+    setEndDate('');
+    setYear('2026');
+    setSite('All Sites');
+    setChartFilter('All Charts');
+    setDateOpen(false);
+  };
+
+  const yearOptions = ['2026', '2025', '2024', '2023'];
+  const chartOptions = ['All Charts', 'Safety & Incidents', 'Workforce & Social'];
+  const showSafety = chartFilter === 'All Charts' || chartFilter === 'Safety & Incidents';
+  const showWorkforce = chartFilter === 'All Charts' || chartFilter === 'Workforce & Social';
+
+  const boxCls = 'relative h-[48px] rounded-[10px] border border-[#CBD5E1] bg-white';
+  const notchCls =
+    'pointer-events-none absolute -top-2 left-2 z-10 bg-white px-1 text-[11px] font-bold uppercase tracking-wide text-[#0F172A]';
+
+  const ocAxis = axisTicks(Math.max(1, ...openClosed.flatMap((r) => [r.closed, r.open])), 'half');
+  const swAxis = axisTicks(Math.max(1, ...socialWelfareRows.map((r) => r.value)), 'int');
+
+  let chartIdx = 0;
+  const nextIdx = () => chartIdx++;
+
+  return (
+    <div className="dashboard-scroll flex w-full flex-1 flex-col gap-[14px]" style={{ overflowY: 'auto', minHeight: 0 }}>
+      {/* Executive Summary Banner */}
+      <div
+        className="banner-slide-down flex w-full flex-wrap items-center gap-4 text-white"
+        style={{
+          backgroundColor: GREEN,
+          borderRadius: 12,
+          padding: '16px 22px',
+          boxShadow: '0 4px 12px rgba(6, 54, 38, 0.14)',
+          justifyContent: 'space-between',
+        }}
+      >
+        <div className="flex shrink-0 items-center gap-3.5">
+          <div
+            className="flex h-10 w-10 shrink-0 items-center justify-center text-white"
+            style={{ backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 10 }}
+          >
+            <LayoutDashboard className="h-5 w-5" />
+          </div>
+          <div className="flex items-center gap-3.5">
+            <div>
+              <div className="text-[22px] font-bold leading-none">
+                <CountUp value={totalRecords} refreshKey={refreshKey} />
+              </div>
+              <div className="mt-1 text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: '#CBD5E1' }}>
+                Total Records
+              </div>
+            </div>
+            <span style={{ width: 1, height: 34, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+          </div>
+        </div>
+        <div className="min-w-0 flex-1 px-2">
+          <h2 className="truncate text-[16.5px] font-bold tracking-tight text-white">Overall Dashboard</h2>
+          <p className="mt-0.5 max-w-[680px] text-[12.5px] leading-snug" style={{ color: '#CBD5E1' }}>
+            Your organization is maintaining strong ESG &amp; workforce safety compliance across active sites.
+            {openSafety + openPoshGrievance > 0 ? (
+              <>
+                {' '}
+                <span className="font-semibold" style={{ color: '#FBBF24' }}>
+                  {openSafety + openPoshGrievance} open {openSafety + openPoshGrievance === 1 ? 'item needs' : 'items need'} attention
+                </span>
+                {focusParts.length > 0 && (
+                  <>
+                    {' '}with key focus areas in{' '}
+                    <span className="font-semibold" style={{ color: '#FBBF24' }}>
+                      {focusParts.join(', ')}
+                    </span>
+                    .
+                  </>
+                )}
+              </>
+            ) : (
+              <> No outstanding actions require escalation at this time.</>
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleExportPdf()}
+          title="Download Social ESG PDF report"
+          className="ml-auto flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white px-[14px] text-[13px] font-semibold shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md active:scale-95"
+          style={{ color: GREEN }}
+        >
+          <FileDown className="h-3.5 w-3.5 shrink-0" />
+          <span>Export PDF</span>
+        </button>
+      </div>
+
+        {/* Filters Bar */}
+        <div
+          className="relative z-40 dash-fade-up flex flex-col items-stretch gap-3 lg:flex-row lg:items-center"
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #E2E8F0',
+            borderRadius: 12,
+            padding: '10px 16px',
+            boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+          }}
+        >
+          <div className="flex shrink-0 items-center gap-2 lg:gap-2.5">
+            <ListFilter className="h-4 w-4 text-[#0F172A]" />
+            <span className="text-[13px] font-bold uppercase tracking-wide text-[#0F172A]">Filters</span>
+            <span className="ml-1 hidden lg:block" style={{ width: 1, height: 24, backgroundColor: '#E2E8F0' }} />
+          </div>
+          <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className={boxCls}>
+              <span className={notchCls}>Date Range</span>
+              <button
+                type="button"
+                onClick={() => setDateOpen((p) => !p)}
+                className="flex h-full w-full items-center gap-2 rounded-[10px] pl-3 pr-2.5 text-left transition hover:bg-slate-50"
+              >
+                <CalendarIcon className="h-4 w-4 shrink-0 text-[#94A3B8]" />
+                <span className="flex-1 truncate text-[14px] text-[#64748B]">
+                  {startDate || endDate ? `${startDate || 'Start'} → ${endDate || 'End'}` : 'Start Date → End Date'}
+                </span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#94A3B8]" />
+              </button>
+              {dateOpen && (
+                <div
+                  className="absolute left-0 top-[calc(100%+6px)] z-[100] w-64 rounded-[10px] bg-white p-3"
+                  style={{ border: '1px solid #E2E8F0', boxShadow: '0 10px 25px rgba(0,0,0,0.12)' }}
+                >
+                  <label className="mb-1 block text-[13px] font-bold uppercase text-slate-500">Start Date</label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="mb-2 h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#3B82F6]"
+                  />
+                  <label className="mb-1 block text-[13px] font-bold uppercase text-slate-500">End Date</label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#3B82F6]"
+                  />
+                </div>
+              )}
+            </div>
+            <div className={boxCls}>
+              <span className={notchCls}>Year</span>
+              <AnimatedSelect
+                value={year}
+                onChange={setYear}
+                options={yearOptions}
+                className="flex h-full w-full items-center rounded-[10px] bg-transparent pl-3 pr-8 text-sm font-medium text-[#0F172A]"
+              />
+            </div>
+            <div className={boxCls}>
+              <span className={notchCls}>Site</span>
+              <AnimatedSelect
+                value={site}
+                onChange={setSite}
+                options={sites}
+                className="flex h-full w-full items-center rounded-[10px] bg-transparent pl-3 pr-8 text-sm font-medium text-[#0F172A]"
+              />
+            </div>
+            <div className={boxCls}>
+              <span className={notchCls}>Charts</span>
+              <AnimatedSelect
+                value={chartFilter}
+                onChange={setChartFilter}
+                options={chartOptions}
+                className="flex h-full w-full items-center rounded-[10px] bg-transparent pl-3 pr-8 text-sm font-medium"
+                textStyle={{ color: chartFilter === 'All Charts' ? '#94A3B8' : '#0F172A' }}
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            title="Refresh charts"
+            className="flex shrink-0 items-center justify-center self-stretch rounded-[10px] border border-[#CBD5E1] bg-white text-slate-700 transition hover:bg-slate-50 active:scale-95 lg:self-auto"
+            style={{ width: 40, height: 40 }}
+          >
+            <RefreshCw className={`h-4 w-4 ${spinning ? 'refresh-spin' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={resetFilters}
+            title="Reset Filters"
+            className="flex shrink-0 items-center justify-center self-stretch rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-[12px] font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95 lg:self-auto"
+            style={{ height: 40 }}
+          >
+            Reset
+          </button>
+        </div>
+
+        {/* KPI Cards Grid */}
+        <div className="relative z-10 grid grid-cols-1 gap-[14px] sm:grid-cols-2 lg:grid-cols-5">
+          {kpis.map((k, idx) => {
+            const Icon = k.icon;
+            return (
+              <div
+                key={k.label}
+                className="dash-fade-up flex items-center border border-[#E2E8F0] bg-white transition-all duration-200 hover:border-[#063626]/40 hover:bg-[#F8FAFC]"
+                style={{
+                  borderRadius: 12,
+                  padding: '14px 18px',
+                  animationDelay: `${idx * 45}ms`,
+                  gap: 14,
+                }}
+              >
+                <span
+                  className="flex shrink-0 items-center justify-center"
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 10,
+                    backgroundColor: k.bg,
+                    border: `1px solid ${k.badgeBorder}`,
+                    color: k.color,
+                  }}
+                >
+                  <Icon className="h-[19px] w-[19px]" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[20px] font-extrabold leading-tight text-[#0F172A]">
+                    <CountUp value={k.value} refreshKey={refreshKey} />
+                  </div>
+                  <div
+                    className="truncate text-[10.5px] font-bold uppercase text-[#475569]"
+                    style={{ letterSpacing: '0.05em' }}
+                  >
+                    {k.label}
+                  </div>
+                  <div className="mt-0.5 truncate text-[12px] font-medium text-[#64748B]">{k.caption}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Charts Grid */}
+        <div className="flex flex-col gap-[16px]">
+          {/* Row 1 */}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 items-stretch">
+            {/* Column 1: Workforce by Department */}
+            {showWorkforce && (
+              <div className="min-h-[360px] h-full flex flex-col justify-between">
+                <ChartCard title="WORKFORCE BY DEPARTMENT" index={nextIdx()} pdfId="workforce" className="h-full">
+                  <div className="flex-1 flex items-center justify-center">
+                    <DonutChart segments={deptSegments} mounted={mounted} centerLabel="Employees" />
+                  </div>
+                </ChartCard>
+              </div>
+            )}
+
+            {/* Column 2: Gender Distribution */}
+            {showWorkforce && genderSegments.length > 0 && (
+              <div className="min-h-[360px] h-full flex flex-col justify-between">
+                <ChartCard title="GENDER DISTRIBUTION" index={nextIdx()} pdfId="gender" className="h-full">
+                  <div className="flex-1 flex items-center justify-center">
+                    <DonutChart segments={genderSegments} mounted={mounted} centerLabel="Total Workforce" />
+                  </div>
+                </ChartCard>
+              </div>
+            )}
+          </div>
+
+          {/* Row 2 */}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 items-stretch">
+            {/* Column 1: Open / Closed Status */}
+            {showSafety && (
+              <div className="min-h-[360px] h-full flex flex-col justify-between">
+                <ChartCard title="Open / Closed Status" index={nextIdx()} plainTitle pdfId="openclosed" className="h-full">
+                  <div className="flex-1 flex flex-col items-center justify-center gap-2">
+                    <div className="mb-3 flex items-center justify-center gap-5">
+                      <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155]">
+                        <span className="h-[10px] w-[10px] rounded-[3px]" style={{ backgroundColor: '#10B981' }} />
+                        Closed
+                      </span>
+                      <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155]">
+                        <span className="h-[10px] w-[10px] rounded-[3px]" style={{ backgroundColor: '#F59E0B' }} />
+                        Open
+                      </span>
+                    </div>
+                    <div className="flex flex-col w-full max-w-[340px]">
+                      {[...openClosed].reverse().map((row) => (
+                        <div
+                          key={row.label}
+                          className="group relative flex items-start gap-2 rounded-md px-1 py-1.5 transition-colors duration-150 hover:bg-[rgba(148,163,184,0.16)]"
+                        >
+                          <div className="w-[84px] shrink-0 pt-1 text-right text-[12.5px] font-bold leading-tight text-[#1E293B]">{row.label}</div>
+                          <div className="relative flex-1">
+                            {ocAxis.ticks.map((t) => (
+                              <span
+                                key={t}
+                                className="absolute inset-y-0"
+                                style={{
+                                  left: `${(t / ocAxis.axisMax) * 100}%`,
+                                  width: 1,
+                                  backgroundImage: 'linear-gradient(to bottom, #E2E8F0 55%, transparent 45%)',
+                                  backgroundSize: '1px 6px',
+                                  backgroundRepeat: 'repeat-y',
+                                }}
+                              />
+                            ))}
+                            <div
+                              className="relative mb-1 flex h-[22px] items-center"
+                              style={{
+                                width: mounted ? `${(row.closed / ocAxis.axisMax) * 100}%` : '0%',
+                                minWidth: row.closed > 0 ? 22 : 0,
+                                backgroundColor: '#10B981',
+                                borderRadius: '0 5px 5px 0',
+                                transition: 'width 750ms ease-out',
+                              }}
+                            >
+                              {row.closed > 0 && <span className="w-full text-center text-[12px] font-bold text-white">{row.closed}</span>}
+                            </div>
+                            <div
+                              className="relative flex h-[22px] items-center"
+                              style={{
+                                width: mounted ? `${(row.open / ocAxis.axisMax) * 100}%` : '0%',
+                                minWidth: row.open > 0 ? 22 : 0,
+                                backgroundColor: '#F59E0B',
+                                borderRadius: '0 5px 5px 0',
+                                transition: 'width 750ms ease-out',
+                              }}
+                            >
+                              {row.open > 0 && <span className="w-full text-center text-[12px] font-bold text-white">{row.open}</span>}
+                            </div>
+                          </div>
+                          <div
+                            className="pointer-events-none absolute -top-2 left-1/2 z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[10px] bg-white px-[14px] py-[10px] opacity-0 shadow-[0_8px_22px_rgba(15,23,42,0.14)] transition-all duration-150 group-hover:opacity-100"
+                            style={{ border: '1px solid #E2E8F0' }}
+                          >
+                            <div className="text-[12px] font-bold text-[#0F172A]">{row.label}</div>
+                            <div className="mt-0.5 flex items-center gap-3 text-[11.5px] text-[#334155]">
+                              <span className="flex items-center gap-1">
+                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#10B981' }} />
+                                Closed: <span className="font-bold text-[#0F172A]">{row.closed}</span>
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#F59E0B' }} />
+                                Open: <span className="font-bold text-[#0F172A]">{row.open}</span>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="relative ml-[98px] mt-1 h-4">
+                        {ocAxis.ticks.map((t) => (
+                          <span key={t} className="absolute -translate-x-1/2 text-[10px] font-medium text-[#94A3B8]" style={{ left: `${(t / ocAxis.axisMax) * 100}%` }}>
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </ChartCard>
+              </div>
+            )}
+
+            {/* Column 2: Social & Welfare Distribution */}
+            {showWorkforce && (
+              <div className="min-h-[360px] h-full flex flex-col justify-between">
+                <ChartCard title="Social & Welfare Distribution" index={nextIdx()} plainTitle showDrag pdfId="social" className="h-full">
+                  <div className="flex-1 flex flex-col items-center justify-center gap-2 w-full">
+                    <div className="flex flex-col gap-1 w-full max-w-[380px]">
+                      {socialWelfareRows.map((row) => (
+                        <div
+                          key={row.label}
+                          className="group relative flex items-center gap-2 rounded-md px-1 py-1.5 transition-colors duration-150 hover:bg-[rgba(148,163,184,0.18)]"
+                        >
+                          <div className="w-[128px] shrink-0 truncate text-right text-[12.5px] font-bold text-[#1E293B]">{row.label}</div>
+                          <span className="self-stretch" style={{ width: 1, backgroundColor: '#CBD5E1' }} />
+                          <div className="relative h-[24px] flex-1">
+                            {swAxis.ticks.map((t) => (
+                              <span
+                                key={t}
+                                className="absolute inset-y-0"
+                                style={{
+                                  left: `${(t / swAxis.axisMax) * 100}%`,
+                                  width: 1,
+                                  backgroundImage: 'linear-gradient(to bottom, #E2E8F0 55%, transparent 45%)',
+                                  backgroundSize: '1px 6px',
+                                  backgroundRepeat: 'repeat-y',
+                                }}
+                              />
+                            ))}
+                            <div
+                              className="relative h-full"
+                              style={{
+                                width: mounted ? `${(row.value / swAxis.axisMax) * 100}%` : '0%',
+                                maxWidth: '92%',
+                                backgroundColor: row.color,
+                                borderRadius: '0 5px 5px 0',
+                                transition: 'width 750ms ease-out',
+                              }}
+                            />
+                            <span
+                              className="absolute top-1/2 -translate-y-1/2 text-[13px] font-bold text-[#0F172A]"
+                              style={{ left: `min(calc(${(row.value / swAxis.axisMax) * 100}% + 8px), calc(100% - 14px))` }}
+                            >
+                              {row.value}
+                            </span>
+                          </div>
+                          <div
+                            className="pointer-events-none absolute -top-2 left-1/2 z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[10px] bg-white px-[14px] py-[10px] opacity-0 shadow-[0_8px_22px_rgba(15,23,42,0.14)] transition-all duration-150 group-hover:opacity-100"
+                            style={{ border: '1px solid #E2E8F0' }}
+                          >
+                            <div className="text-[12px] font-bold text-[#0F172A]">{row.label}</div>
+                            <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[#334155]">
+                              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: row.color }} />
+                              Count: <span className="font-bold text-[#0F172A]">{row.value}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="flex items-center gap-2 px-1 mt-2">
+                        <div className="w-[128px] shrink-0" />
+                        <span className="mx-1" style={{ width: 1 }} />
+                        <div className="relative h-4 flex-1">
+                          {swAxis.ticks.map((t) => (
+                            <span key={t} className="absolute -translate-x-1/2 text-[10px] font-medium text-[#94A3B8]" style={{ left: `${(t / swAxis.axisMax) * 100}%` }}>
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </ChartCard>
+              </div>
+            )}
+          </div>
+        </div>
+
+      {pdfOpen && (
+        <div
+          className="fixed inset-0 flex items-center justify-center"
+          style={{ background: 'rgba(255, 255, 255, 0.15)', backdropFilter: 'blur(3px)', zIndex: 99999 }}
+        >
+          <div
+            className="flex w-[400px] max-w-[92vw] flex-col items-center bg-white text-center"
+            style={{ borderRadius: 14, padding: '24px 28px', boxShadow: '0 20px 45px rgba(15, 23, 42, 0.25)' }}
+          >
+            <div className="relative flex h-16 w-16 items-center justify-center">
+              <div
+                className="absolute inset-0 animate-spin rounded-full"
+                style={{ border: '4px solid #E2E8F0', borderTopColor: '#063626' }}
+              />
+              <FileText className="h-6 w-6" style={{ color: '#063626' }} />
+            </div>
+            <h3 className="mt-4 text-[16px] font-bold text-[#0F172A]">Generating SUSTAIN 360 Executive Report...</h3>
+            <p className="mt-1 text-[12.5px] leading-snug text-[#64748B]">
+              Compiling live KPIs, workforce metrics, and analytics charts into PDF
+            </p>
+            <div className="mt-5 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+              <div
+                className="h-full rounded-full"
+                style={{ width: `${pdfProgress}%`, backgroundColor: '#063626', transition: 'width 60ms linear' }}
+              />
+            </div>
+            <div className="mt-2 flex w-full items-center justify-between text-[12px] font-semibold text-[#475569]">
+              <span>{Math.round(pdfProgress)}%</span>
+              <span>{pdfProgress >= 100 ? 'Finalizing PDF...' : `${Math.ceil(((100 - pdfProgress) / 100) * 5)}s remaining`}</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
