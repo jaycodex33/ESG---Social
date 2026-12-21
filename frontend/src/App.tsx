@@ -112,15 +112,6 @@ export function App() {
     setSurface('modules');
   };
 
-  const handleOpenGrievanceForm = () => {
-    const subModule = MODULE_CONFIGS['posh'].subModules.find((s) => s.code === 'POSH.G');
-    if (subModule) {
-      setSelectedSubModule(subModule);
-      setEditingRecord(null);
-      setIsModalOpen(true);
-    }
-  };
-
   const handleOpenEmployeeDetailsForm = () => {
     setSelectedSubModule({
       code: 'EMP.D',
@@ -293,7 +284,11 @@ export function App() {
 
   const handleDeleteRecord = (id: string) => {
     deleteRecord(activeModule, id);
-    setToastMessage(`Entry removed from ${activeConfig.shortName}.`);
+    setToastMessage(
+      activeModule === 'posh'
+        ? 'Entry removed from Grievance Management.'
+        : `Entry removed from ${activeConfig.shortName}.`
+    );
   };
 
   const handleDeleteEmployeeRecord = (id: string) => {
@@ -521,9 +516,15 @@ export function App() {
               ) : activeModule === 'posh' && activeSubFilter === 'POSH.G' ? (
                 <GrievanceManagementPage
                   records={recordsByModule.posh || []}
-                  onAdd={handleOpenGrievanceForm}
-                  onView={(rec) => setSelectedRecord(rec)}
-                  onEdit={handleEditRecord}
+                  onSave={(record, isEdit) => {
+                    upsertRecord('posh', record, isEdit);
+                    setLatestAddedId(record.id);
+                    setToastMessage(
+                      isEdit
+                        ? 'Grievance updated successfully.'
+                        : 'Grievance registered successfully.'
+                    );
+                  }}
                   onDelete={handleDeleteRecord}
                   onSyncExternalRecords={(newRecords) =>
                     newRecords.forEach((record) => upsertRecord('posh', record, false))

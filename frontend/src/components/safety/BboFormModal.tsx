@@ -14,6 +14,11 @@ import {
   X,
 } from 'lucide-react';
 import { EsgRecord } from '../../shared/types/esg';
+import {
+  analyzeSafetyObservationImage,
+  isValidBboImage,
+} from '../../shared/utils/safetyAiVision';
+import type { BboAnalysisResult } from '../../shared/utils/safetyAiVision';
 
 interface BboFormModalProps {
   isOpen: boolean;
@@ -102,10 +107,11 @@ export const nextReportId = (records: EsgRecord[]): string => {
 
 const normalizeType = (value: unknown): string => {
   const raw = String(value || '').trim();
-  if (raw === 'Safe Act') return 'Safe Behaviour';
-  if (raw === 'At-Risk Behavior' || raw === 'At-Risk Behaviour' || raw === 'Unsafe Act')
-    return 'Unsafe Action';
-  return OBSERVATION_TYPES.includes(raw) ? raw : '';
+  if (/^safe\b/i.test(raw)) return 'Safe Act';
+  if (/near\s*miss/i.test(raw)) return 'Near Miss';
+  if (/condition/i.test(raw)) return 'Unsafe Condition';
+  if (/unsafe|at[- ]risk/i.test(raw)) return 'Unsafe Act';
+  return '';
 };
 
 const normalizeCategory = (value: unknown): string => {
@@ -118,84 +124,37 @@ const normalizeCategory = (value: unknown): string => {
   return CATEGORIES.includes(raw) ? raw : '';
 };
 
-interface AiSuggestion {
-  type: string;
-  category: string;
-  location: string;
-  description: string;
-}
+const LOCATION_BY_CATEGORY: Record<string, string> = {
+  'Personal Protective Equipment (PPE)': 'Work Area',
+  'Housekeeping & Slip/Trip Hazards': 'Plant Area',
+  'Material Handling & Forklift': 'Material Handling Area',
+  'Electrical Safety': 'Electrical Substation',
+  'Working at Height': 'Working at Height Area',
+  'Machine Guarding & Equipment': 'Machine Area',
+  'Fire & Emergency Preparedness': 'Fire Safety Zone',
+  'Chemical & Hazardous Material': 'Plant Area',
+  'Ergonomics & Manual Handling': 'Work Area',
+};
 
-const suggestFromFileName = (fileName: string): AiSuggestion => {
-  const name = fileName.toLowerCase();
-  const clean = fileName.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
-  if (/(electr|wire|cable|panel|switch)/.test(name)) {
-    return {
-      type: 'Unsafe Condition',
-      category: 'Electrical Safety',
-      location: 'Electrical Substation',
-      description: `AI inspection of "${clean}": exposed electrical wiring/panel observed without proper guarding or signage. Immediate isolation and tagging recommended.`,
-    };
+const locationForCategory = (category: string): string => LOCATION_BY_CATEGORY[normalizeCategory(category)] || '';
+
+const summarizeFinding = (text: string, max = 300): string => {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  const sentences = clean.match(/[^.!?]+[.!?]*/g) || [clean];
+  let out = '';
+  for (const sentence of sentences) {
+    const candidate = `${out} ${sentence}`.trim();
+    if (out && candidate.length > max) break;
+    out = candidate;
+    if (out.length >= max) break;
   }
-  if (/(height|ladder|scaffold|roof|platform)/.test(name)) {
-    return {
-      type: 'Unsafe Action',
-      category: 'Working at Height',
-      location: 'Working at Height Area',
-      description: `AI inspection of "${clean}": work at height observed without adequate fall protection or secure access. Harness anchorage and ladder condition to be verified.`,
-    };
-  }
-  if (/(fire|extinguisher|flame|smoke)/.test(name)) {
-    return {
-      type: 'Unsafe Condition',
-      category: 'Fire & Emergency Preparedness',
-      location: 'Fire Safety Zone',
-      description: `AI inspection of "${clean}": fire-safety concern identified (blocked/access issue with emergency equipment). Clear access and verify extinguisher readiness.`,
-    };
-  }
-  if (/(ppe|helmet|glove|mask|goggle)/.test(name)) {
-    return {
-      type: 'Unsafe Action',
-      category: 'Personal Protective Equipment (PPE)',
-      location: 'Work Area',
-      description: `AI inspection of "${clean}": PPE non-compliance observed in the work area. Coach the worker on correct PPE usage and reinforce the site PPE policy.`,
-    };
-  }
-  if (/(spill|leak|housekeep|waste|debris)/.test(name)) {
-    return {
-      type: 'Unsafe Condition',
-      category: 'Housekeeping & Slip/Trip Hazards',
-      location: 'Plant Area',
-      description: `AI inspection of "${clean}": poor housekeeping/spillage observed creating slip and trip hazards. Area to be cleaned and spill source contained immediately.`,
-    };
-  }
-  if (/(machine|guard|conveyor|press)/.test(name)) {
-    return {
-      type: 'Unsafe Condition',
-      category: 'Machine Guarding & Equipment',
-      location: 'Machine Area',
-      description: `AI inspection of "${clean}": machine guarding concern identified near moving equipment. Stop work if guard is missing and notify maintenance.`,
-    };
-  }
-  if (/(forklift|material|load|pallet|truck)/.test(name)) {
-    return {
-      type: 'Unsafe Action',
-      category: 'Material Handling & Forklift',
-      location: 'Material Handling Area',
-      description: `AI inspection of "${clean}": unsafe material handling observed. Verify load stability, pedestrian clearance, and authorised operator only.`,
-    };
-  }
-  return {
-    type: 'Unsafe Condition',
-    category: 'Housekeeping',
-    location: 'Site Area',
-    description: `AI inspection of "${clean}": potential unsafe condition identified from the uploaded image. Verify the area in person, contain the hazard, and record corrective action.`,
-  };
+  return out.length > max ? `${out.slice(0, max - 1)}…` : out;
 };
 
 export type BboDropdownKey =
   | 'site'
   | 'location'
-  | 'type'
   | 'category'
   | 'severity'
   | 'person-type'
@@ -533,24 +492,43 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
   const [imageName, setImageName] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [imageDataUrl, setImageDataUrl] = useState('');
-  const [analyzing, setAnalyzing] = useState(false);
+  const [aiAnalysis, setAiAnalysis] = useState<BboAnalysisResult | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const captureInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const imageUrlRef = useRef('');
+  const aiFileRef = useRef<File | null>(null);
+  const aiRequestIdRef = useRef(0);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      aiRequestIdRef.current += 1;
+      return;
+    }
     setIsSubmitting(false);
-    setAnalyzing(false);
+    setAiLoading(false);
     setErrorMsg(null);
     setSelectedObserver(null);
-    setImageName(record?.document ? String(record.document) : '');
-    setImageDataUrl(String(record?.attachmentData || record?.documentData || ''));
-    setImageUrl('');
+    const existingAttachment = String(record?.attachmentData || record?.documentData || '');
+    if (imageUrlRef.current && imageUrlRef.current !== existingAttachment) {
+      URL.revokeObjectURL(imageUrlRef.current);
+    }
     imageUrlRef.current = '';
+    setImageName(record?.document ? String(record.document) : '');
+    setImageDataUrl(existingAttachment);
+    if (record && existingAttachment) {
+      setImageUrl(existingAttachment);
+    } else {
+      setImageUrl('');
+    }
+    aiFileRef.current = null;
+    aiRequestIdRef.current += 1;
+    setAiAnalysis(null);
+    setAiError(null);
     if (record) {
       const datePart = String(record.observationDate || '').slice(0, 10);
       const timePart = String(record.observationTime || '').slice(0, 5);
@@ -574,6 +552,7 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
 
   useEffect(
     () => () => {
+      aiRequestIdRef.current += 1;
       if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
     },
     []
@@ -581,14 +560,22 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleImageFile = (file: File | null | undefined) => {
+  const handleImageFile = async (file: File | null | undefined) => {
     if (!file) return;
+    if (!isValidBboImage(file)) {
+      setAiError('Unsupported image format. Please upload JPG, JPEG, or PNG images only.');
+      return;
+    }
     if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
     const url = URL.createObjectURL(file);
     imageUrlRef.current = url;
     setImageUrl(url);
     setImageName(file.name);
     void createThumbnailDataUrl(url).then((dataUrl) => setImageDataUrl(dataUrl));
+    aiFileRef.current = file;
+    setAiError(null);
+    setAiAnalysis(null);
+    await runAiAnalysis(file, url);
   };
 
   const clearImage = () => {
@@ -597,19 +584,36 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
     setImageUrl('');
     setImageName('');
     setImageDataUrl('');
+    aiFileRef.current = null;
+    aiRequestIdRef.current += 1;
+    setAiAnalysis(null);
+    setAiLoading(false);
+    setAiError(null);
+    setObservationType('');
   };
 
-  const runAnalysis = () => {
-    if (!imageName || analyzing) return;
-    setAnalyzing(true);
-    window.setTimeout(() => {
-      const suggestion = suggestFromFileName(imageName);
-      setObservationType(suggestion.type);
-      setCategory(suggestion.category);
-      setLocation(suggestion.location);
-      setDescription(suggestion.description);
-      setAnalyzing(false);
-    }, 800);
+  const runAiAnalysis = async (file: File, previewUrl: string) => {
+    const requestId = ++aiRequestIdRef.current;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const result = await analyzeSafetyObservationImage(file);
+      if (requestId !== aiRequestIdRef.current) return;
+      setAiAnalysis(result);
+      setObservationType(normalizeType(result.observationType));
+      setCategory(normalizeCategory(result.behaviorCategory));
+      const mappedLocation = locationForCategory(result.behaviorCategory);
+      if (mappedLocation) setLocation(mappedLocation);
+      setDescription(result.observationDescription);
+      if (result.previewUrl.startsWith('blob:') && result.previewUrl !== previewUrl) {
+        URL.revokeObjectURL(result.previewUrl);
+      }
+    } catch (err) {
+      if (requestId !== aiRequestIdRef.current) return;
+      setAiError(err instanceof Error ? err.message : 'Failed to analyze safety image.');
+    } finally {
+      if (requestId === aiRequestIdRef.current) setAiLoading(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -620,7 +624,7 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
     if (!site.trim()) missing.push('Site');
     if (!observerName.trim()) missing.push('Observer Name');
     if (!location.trim()) missing.push('Location');
-    if (!observationType) missing.push('Observation Type');
+    if (!observationType) missing.push('Observation Type (AI analysis required)');
     if (!category) missing.push('Category');
     if (!description.trim()) missing.push('Detailed Description of Observation');
     if (missing.length > 0) {
@@ -679,6 +683,10 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
       status: effectiveStatus,
       actionStatus: effectiveStatus,
       followUpRequired: effectiveStatus === 'Open' ? 'Yes' : 'No',
+      aiFinding: aiAnalysis ? summarizeFinding(aiAnalysis.observationDescription) : String(record?.aiFinding || ''),
+      aiConfidence: aiAnalysis ? String(aiAnalysis.confidence) : String(record?.aiConfidence || ''),
+      aiRiskLevel: aiAnalysis?.riskLevel || record?.aiRiskLevel,
+      aiAnalysisEngine: aiAnalysis?.analysisEngine || record?.aiAnalysisEngine,
     };
 
     setIsSubmitting(true);
@@ -801,7 +809,7 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
             {/* Section 2 — Observation Details */}
             <section className="rounded-xl border border-[#D5E5DC] bg-[#F3F8F5] px-5 py-4">
               <SectionHeader icon={ClipboardList} title="Observation Details" />
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                   <label className={labelCls}>
                     Observer Name <span className="text-[#EF4444]">*</span>
@@ -833,21 +841,6 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
                 </div>
                 <div>
                   <label className={labelCls}>
-                    Observation Type <span className="text-[#EF4444]">*</span>
-                  </label>
-                  <BboSelect
-                    id="type"
-                    value={observationType}
-                    onChange={setObservationType}
-                    options={OBSERVATION_TYPES}
-                    placeholder="Select type of observation"
-                    open={openDropdown}
-                    onToggle={toggleDropdown}
-                    onClose={closeDropdown}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>
                     Category <span className="text-[#EF4444]">*</span>
                   </label>
                   <BboSelect
@@ -862,14 +855,19 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
                   />
                 </div>
               </div>
+              <p className="mt-3 text-[11.5px] leading-relaxed text-slate-500">
+                Observation Type is auto-detected by the AI HSE Inspection Assistant when an image is
+                analyzed below. New observations require an AI analysis to set the type.
+              </p>
             </section>
 
             {/* Section 3 — AI HSE Inspection Assistant */}
             <section className="rounded-xl border border-[#D5E5DC] bg-[#F3F8F5] px-5 py-4">
-              <SectionHeader icon={Sparkles} title="AI HSE Inspection Assistant" badge="OPTIONAL" />
+              <SectionHeader icon={Sparkles} title="AI HSE Inspection Assistant" badge={isEditing ? 'EDIT MODE' : 'AI REQUIRED'} />
               <p className="mb-3.5 text-[12px] text-slate-500">
-                (Optional) Capture or upload an image to run a visual safety inspection. You can skip
-                this step or use it to pre-fill form fields.
+                Upload an image and the AI will automatically detect the Observation Type
+                (Safe Act / Unsafe Act / Unsafe Condition), category, location, and write a finding.
+                New observations require an AI analysis to set the Observation Type.
               </p>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="flex flex-col items-center rounded-lg border border-dashed border-[#CBD5E1] bg-white p-5 text-center">
@@ -902,14 +900,20 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
                     accept="image/*"
                     capture="environment"
                     className="hidden"
-                    onChange={(e) => handleImageFile(e.target.files?.[0])}
+                    onChange={(e) => {
+                      void handleImageFile(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
                   />
                   <input
                     ref={galleryInputRef}
                     type="file"
                     accept="image/*"
                     className="hidden"
-                    onChange={(e) => handleImageFile(e.target.files?.[0])}
+                    onChange={(e) => {
+                      void handleImageFile(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
                   />
                   {imageUrl && (
                     <div className="relative mt-3.5">
@@ -934,28 +938,123 @@ export const BboFormModal: React.FC<BboFormModalProps> = ({
                   )}
                 </div>
 
-                <div className="flex flex-col items-center justify-center rounded-xl bg-slate-50/70 p-5 text-center">
-                  <button
-                    type="button"
-                    onClick={runAnalysis}
-                    disabled={!imageName || analyzing}
-                    className={`inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition ${
-                      imageName && !analyzing
-                        ? 'bg-[#063626] text-white hover:bg-[#0A3C2D]'
-                        : 'cursor-not-allowed border border-[#E2E8F0] bg-white text-slate-400'
-                    }`}
-                  >
-                    {analyzing ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-4 w-4" />
-                    )}
-                    {analyzing ? 'Analyzing...' : 'Analyze & Auto-Fill Form'}
-                  </button>
-                  <p className="mt-3 text-[12px] leading-relaxed text-slate-500">
-                    The AI will instantly identify the observation type, category, location, and write
-                    a detailed description.
-                  </p>
+                <div className="flex flex-col rounded-xl bg-slate-50/70 p-4">
+                  {aiLoading ? (
+                    <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+                      <div className="relative mb-3.5 flex h-12 w-12 items-center justify-center">
+                        <div className="absolute inset-0 animate-ping rounded-full bg-emerald-100" />
+                        <Loader2 className="h-6 w-6 animate-spin text-[#063626]" />
+                      </div>
+                      <p className="text-[13px] font-bold text-slate-800">
+                        Analyzing image for safety compliance...
+                      </p>
+                      <p className="mt-1.5 max-w-xs text-[11.5px] leading-relaxed text-slate-500">
+                        The AI is inspecting the photo for PPE, hazards, and safe work practices.
+                      </p>
+                    </div>
+                  ) : aiError ? (
+                    <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
+                      <AlertCircle className="mb-2.5 h-7 w-7 text-rose-500" />
+                      <p className="text-[12.5px] font-semibold text-slate-800">AI analysis failed</p>
+                      <p className="mt-1 max-w-xs text-[11.5px] leading-relaxed text-slate-500">{aiError}</p>
+                      {aiFileRef.current && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const file = aiFileRef.current;
+                            if (file) void runAiAnalysis(file, imageUrl);
+                          }}
+                          disabled={aiLoading}
+                          className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-[12px] font-semibold text-[#063626] transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" /> Try Again
+                        </button>
+                      )}
+                    </div>
+                  ) : aiAnalysis ? (
+                    <div className="flex flex-1 flex-col">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className="inline-flex rounded-full px-2.5 py-1 text-[12px] font-bold"
+                          style={
+                            observationType === 'Safe Act'
+                              ? { background: '#DCFCE7', color: '#047857' }
+                              : observationType === 'Unsafe Condition'
+                                ? { background: '#FEE2E2', color: '#991B1B' }
+                                : { background: '#FEF3C7', color: '#92400E' }
+                          }
+                        >
+                          {observationType || 'Detected'}
+                        </span>
+                        <span className="rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-[11.5px] font-semibold text-slate-600">
+                          {aiAnalysis.confidence}% confidence
+                        </span>
+                        {aiAnalysis.riskLevel && (
+                          <span
+                            className="rounded-full px-2 py-1 text-[11.5px] font-bold"
+                            style={
+                              aiAnalysis.riskLevel === 'High'
+                                ? { background: '#FEE2E2', color: '#991B1B' }
+                                : aiAnalysis.riskLevel === 'Medium'
+                                  ? { background: '#FEF3C7', color: '#92400E' }
+                                  : { background: '#ECFDF5', color: '#047857' }
+                            }
+                          >
+                            Risk: {aiAnalysis.riskLevel}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2.5 text-[12px] leading-relaxed text-slate-700">
+                        {summarizeFinding(aiAnalysis.observationDescription) || aiAnalysis.analysisSummary}
+                      </p>
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+                        <span className="text-[11px] text-slate-400">
+                          {aiAnalysis.analysisEngine || 'AI Vision'} · auto-filled on the form
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const file = aiFileRef.current;
+                            if (file) void runAiAnalysis(file, imageUrl);
+                          }}
+                          disabled={aiLoading || !aiFileRef.current}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-[11.5px] font-semibold text-[#063626] transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" /> Re-analyze
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+                      <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#063626] shadow-sm">
+                        <Sparkles className="h-5 w-5" />
+                      </div>
+                      <p className="text-[13px] font-semibold text-slate-800">
+                        {isEditing && imageName
+                          ? 'Existing observation'
+                          : 'Upload an image to auto-detect the Observation Type'}
+                      </p>
+                      {isEditing && imageName && observationType && (
+                        <span
+                          className="mt-2 inline-flex rounded-full px-2.5 py-1 text-[11.5px] font-bold"
+                          style={
+                            observationType === 'Safe Act'
+                              ? { background: '#DCFCE7', color: '#047857' }
+                              : observationType === 'Unsafe Condition'
+                                ? { background: '#FEE2E2', color: '#991B1B' }
+                                : { background: '#FEF3C7', color: '#92400E' }
+                          }
+                        >
+                          {observationType}
+                        </span>
+                      )}
+                      <p className="mt-1.5 max-w-xs text-[11.5px] leading-relaxed text-slate-500">
+                        {isEditing && imageName
+                          ? 'Type loaded from this existing observation. Replace or upload a new image to re-run AI detection.'
+                          : 'The AI identifies Safe Act, Unsafe Act, or Unsafe Condition from the photo and fills the type, category, location, and description automatically.'}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>

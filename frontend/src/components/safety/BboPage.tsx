@@ -55,10 +55,18 @@ const statusOf = (rec: EsgRecord): 'Open' | 'Closed' => {
 
 const displayTypeOf = (rec: EsgRecord): string => {
   const raw = String(rec.observationType || '').trim();
-  if (/unsafe|at-risk|at risk/i.test(raw)) return /condition/i.test(raw) ? 'Unsafe Condition' : 'Unsafe Action';
-  if (/\bsafe\b/i.test(raw)) return 'Safe Behaviour';
-  if (/near/i.test(raw)) return 'Near Miss';
+  if (/near\s*miss/i.test(raw)) return 'Near Miss';
+  if (/safe\b/i.test(raw)) return 'Safe Act';
+  if (/condition/i.test(raw)) return 'Unsafe Condition';
+  if (/unsafe|at[- ]risk/i.test(raw)) return 'Unsafe Act';
   return raw || '—';
+};
+
+const typeBadgeStyle = (type: string): React.CSSProperties => {
+  if (type === 'Safe Act') return { background: '#DCFCE7', color: '#047857' };
+  if (type === 'Unsafe Condition') return { background: '#FEE2E2', color: '#991B1B' };
+  if (type === 'Unsafe Act') return { background: '#FEF3C7', color: '#92400E' };
+  return { background: '#E2E8F0', color: '#334155' };
 };
 
 const reportIdOf = (rec: EsgRecord): string =>
@@ -97,6 +105,7 @@ export const BboPage: React.FC<BboPageProps> = ({
   onSyncExternalRecords,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Open' | 'Closed'>('ALL');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'Safe Act' | 'Unsafe Act' | 'Unsafe Condition' | 'Unsafe'>('ALL');
   const [colFilters, setColFilters] = useState<Record<string, string>>({});
   const [openColFilter, setOpenColFilter] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -129,6 +138,14 @@ export const BboPage: React.FC<BboPageProps> = ({
     [bboRecords]
   );
   const closedCount = totalCount - openCount;
+  const safeCount = useMemo(
+    () => bboRecords.filter((r) => displayTypeOf(r) === 'Safe Act').length,
+    [bboRecords]
+  );
+  const unsafeCount = useMemo(
+    () => bboRecords.filter((r) => ['Unsafe Act', 'Unsafe Condition'].includes(displayTypeOf(r))).length,
+    [bboRecords]
+  );
 
   const siteOptions = useMemo(
     () =>
@@ -140,7 +157,7 @@ export const BboPage: React.FC<BboPageProps> = ({
 
   const typeOptions = useMemo(() => {
     const present = new Set(bboRecords.map((r) => displayTypeOf(r)));
-    ['Unsafe Action', 'Unsafe Condition', 'Safe Behaviour'].forEach((t) => present.add(t));
+    ['Safe Act', 'Unsafe Act', 'Unsafe Condition', 'Near Miss'].forEach((t) => present.add(t));
     return Array.from(present).sort();
   }, [bboRecords]);
 
@@ -149,6 +166,11 @@ export const BboPage: React.FC<BboPageProps> = ({
       !query.trim() || value.toLowerCase().includes(query.trim().toLowerCase());
     return bboRecords.filter((rec) => {
       if (statusFilter !== 'ALL' && statusOf(rec) !== statusFilter) return false;
+      if (typeFilter !== 'ALL') {
+        const type = displayTypeOf(rec);
+        const matchesUnsafe = type === 'Unsafe Act' || type === 'Unsafe Condition';
+        if (typeFilter === 'Unsafe' ? !matchesUnsafe : type !== typeFilter) return false;
+      }
       if (!includes(reportIdOf(rec), colFilters['Report ID'] || '')) return false;
       const dateQuery = (colFilters['Date'] || '').trim();
       if (dateQuery && !String(rec.observationDate || '').startsWith(dateQuery)) return false;
@@ -162,11 +184,11 @@ export const BboPage: React.FC<BboPageProps> = ({
       if (statusQuery && statusOf(rec) !== statusQuery) return false;
       return true;
     });
-  }, [bboRecords, statusFilter, colFilters]);
+  }, [bboRecords, statusFilter, typeFilter, colFilters]);
 
   useEffect(() => {
     setPage(1);
-  }, [statusFilter, colFilters]);
+  }, [statusFilter, typeFilter, colFilters]);
 
   const pageCount = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
@@ -357,45 +379,59 @@ export const BboPage: React.FC<BboPageProps> = ({
     }
   };
 
-  const kpiCards = [
+  const kpiCards: Array<{
+    key: string;
+    kind: 'status' | 'type';
+    label: string;
+    value: number;
+    icon: React.ComponentType<{ className?: string }>;
+    iconBoxStyle: React.CSSProperties;
+    iconColor: string;
+  }> = [
     {
-      key: 'ALL' as const,
+      key: 'ALL',
+      kind: 'status',
       label: 'TOTAL OBSERVATIONS',
       value: totalCount,
       icon: ClipboardList,
-      iconBoxStyle: {
-        width: 42,
-        height: 42,
-        background: '#063626',
-        borderRadius: 8,
-      } as React.CSSProperties,
+      iconBoxStyle: { width: 42, height: 42, background: '#063626', borderRadius: 8 },
       iconColor: '#FFFFFF',
     },
     {
-      key: 'Open' as const,
+      key: 'Open',
+      kind: 'status',
       label: 'OPEN OBSERVATION',
       value: openCount,
       icon: AlertCircle,
-      iconBoxStyle: {
-        width: 40,
-        height: 40,
-        background: '#F1F5F9',
-        borderRadius: 8,
-      } as React.CSSProperties,
+      iconBoxStyle: { width: 40, height: 40, background: '#F1F5F9', borderRadius: 8 },
       iconColor: '#64748B',
     },
     {
-      key: 'Closed' as const,
+      key: 'Closed',
+      kind: 'status',
       label: 'CLOSED OBSERVATION',
       value: closedCount,
       icon: CheckCircle2,
-      iconBoxStyle: {
-        width: 40,
-        height: 40,
-        background: '#F1F5F9',
-        borderRadius: 8,
-      } as React.CSSProperties,
+      iconBoxStyle: { width: 40, height: 40, background: '#F1F5F9', borderRadius: 8 },
       iconColor: '#64748B',
+    },
+    {
+      key: 'Safe Act',
+      kind: 'type',
+      label: 'SAFE COUNT',
+      value: safeCount,
+      icon: ShieldCheck,
+      iconBoxStyle: { width: 40, height: 40, background: '#ECFDF5', borderRadius: 8 },
+      iconColor: '#047857',
+    },
+    {
+      key: 'Unsafe',
+      kind: 'type',
+      label: 'UNSAFE COUNT',
+      value: unsafeCount,
+      icon: AlertCircle,
+      iconBoxStyle: { width: 40, height: 40, background: '#FEF3C7', borderRadius: 8 },
+      iconColor: '#92400E',
     },
   ];
 
@@ -495,13 +531,22 @@ export const BboPage: React.FC<BboPageProps> = ({
       >
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, margin: '0 0 12px' }}>
         {kpiCards.map((card) => {
-          const isActive = statusFilter === card.key;
+          const isActive =
+            card.kind === 'status' ? statusFilter === card.key : typeFilter === card.key;
           const Icon = card.icon;
           return (
             <button
               key={card.key}
               type="button"
-              onClick={() => setStatusFilter(card.key)}
+              onClick={() => {
+                if (card.kind === 'status') {
+                  setStatusFilter(card.key as 'ALL' | 'Open' | 'Closed');
+                  setTypeFilter('ALL');
+                } else {
+                  setTypeFilter(card.key as 'Safe Act' | 'Unsafe Act' | 'Unsafe Condition' | 'Unsafe');
+                  setStatusFilter('ALL');
+                }
+              }}
               aria-pressed={isActive}
               className={`flex cursor-pointer items-center gap-3.5 text-left transition-all duration-200 active:scale-[0.98] ${
                 isActive
@@ -657,7 +702,6 @@ export const BboPage: React.FC<BboPageProps> = ({
                 pagedRows.map((rec, idx) => {
                   const status = statusOf(rec);
                   const displayType = displayTypeOf(rec);
-                  const isSafe = displayType === 'Safe Behaviour';
                   const isRecent = rec.id === latestAddedId;
                   return (
                     <tr
@@ -702,11 +746,7 @@ export const BboPage: React.FC<BboPageProps> = ({
                       <td className="whitespace-nowrap px-[18px] py-[14px] text-center">
                         <span
                           className="inline-flex rounded-full px-2 py-0.5 text-[12px] font-bold"
-                          style={
-                            isSafe
-                              ? { background: '#DCFCE7', color: '#059669' }
-                              : { background: '#FEF3C7', color: '#92400E' }
-                          }
+                          style={typeBadgeStyle(displayType)}
                         >
                           {displayType}
                         </span>
