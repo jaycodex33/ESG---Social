@@ -217,21 +217,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
     };
   }, [qrOpen, effectiveQrLink]);
 
-  const visibleGrievances = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return grievances.filter((rec) => {
-      const status = canonicalStatus(rec.grievanceStatus);
-      if (statusFilter !== 'All' && status !== statusFilter) return false;
-      if (!q) return true;
-      return [
-        rec.grievanceId,
-        rec.employeeName,
-        rec.department,
-        rec.grievanceCategory,
-        rec.grievanceDescription,
-      ].some((value) => String(value || '').toLowerCase().includes(q));
-    });
-  }, [grievances, query, statusFilter]);
+  const visibleGrievances = useMemo(() => grievances, [grievances]);
 
   const stats = useMemo(() => {
     const total = grievances.length;

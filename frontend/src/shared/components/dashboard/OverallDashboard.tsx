@@ -544,11 +544,10 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
       { label: 'BBO', closed: bbo.filter(isClosedRec).length, open: bbo.filter(isOpenRec).length },
       { label: 'Near Miss', closed: nearMiss.filter(isClosedRec).length, open: nearMiss.filter(isOpenRec).length },
       { label: 'Incidents', closed: incidents.filter(isClosedRec).length, open: incidents.filter(isOpenRec).length },
-      { label: 'POSH', closed: poshCases.filter(isClosedRec).length, open: poshCases.filter(isOpenRec).length },
       { label: 'Grievance', closed: grievances.filter(isClosedRec).length, open: grievances.filter(isOpenRec).length },
     ];
     return rows;
-  }, [bbo, nearMiss, incidents, poshCases, grievances]);
+  }, [bbo, nearMiss, incidents, grievances]);
 
   const socialWelfareRows = useMemo(() => {
     const byCode = (code: string) => sustainability.filter((r) => r.subModuleCode === code).length;
@@ -799,11 +798,11 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
     <div className="dashboard-scroll flex w-full flex-1 flex-col gap-[14px]" style={{ overflowY: 'auto', minHeight: 0 }}>
       {/* Executive Summary Banner */}
       <div
-        className="banner-slide-down flex w-full flex-wrap items-center gap-4 text-white"
+        className="banner-slide-down flex w-full flex-col gap-3 text-white sm:flex-row sm:flex-wrap sm:items-center sm:gap-4"
         style={{
           backgroundColor: GREEN,
           borderRadius: 12,
-          padding: '16px 22px',
+          padding: '16px 16px',
           boxShadow: '0 4px 12px rgba(6, 54, 38, 0.14)',
           justifyContent: 'space-between',
         }}
@@ -856,7 +855,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
           type="button"
           onClick={() => void handleExportPdf()}
           title="Download Social ESG PDF report"
-          className="ml-auto flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white px-[14px] text-[13px] font-semibold shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md active:scale-95"
+          className="ml-auto flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white px-[14px] text-[13px] font-semibold shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md active:scale-95 w-full sm:w-auto"
           style={{ color: GREEN }}
         >
           <FileDown className="h-3.5 w-3.5 shrink-0" />
@@ -896,7 +895,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
               </button>
               {dateOpen && (
                 <div
-                  className="absolute left-0 top-[calc(100%+6px)] z-[100] w-64 rounded-[10px] bg-white p-3"
+                  className="absolute left-0 top-[calc(100%+6px)] z-[100] w-full sm:w-64 rounded-[10px] bg-white p-3"
                   style={{ border: '1px solid #E2E8F0', boxShadow: '0 10px 25px rgba(0,0,0,0.12)' }}
                 >
                   <label className="mb-1 block text-[13px] font-bold uppercase text-slate-500">Start Date</label>

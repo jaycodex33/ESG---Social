@@ -335,9 +335,6 @@ export function App() {
 
   const employeeDetailsRecords = [
     ...(recordsByModule.employeeDetails || []),
-    ...(recordsByModule.employeeWelfare || []).filter(
-      (r) => r.subModuleCode === 'EMP.D' || r.fullName || r.employeeId
-    ),
   ].filter((r, i, arr) => arr.findIndex((x) => x.id === r.id) === i);
   const employeeDirectoryJson = JSON.stringify(employeeDetailsRecords);
 
