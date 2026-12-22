@@ -20,7 +20,6 @@ import { AuthLoadingScreen } from './shared/components/auth/AuthLoadingScreen';
 import { LoginPage } from './shared/components/auth/LoginPage';
 import { EsgMainPortal } from './shared/components/landing/EsgMainPortal';
 import { GrievanceManagementPage } from './components/posh-management/GrievanceManagementPage';
-import { MobileGrievanceForm } from './components/posh-management/MobileGrievanceForm';
 import { EmployeeDetailsPage } from './components/employee-welfare/EmployeeDetailsPage';
 import { EmployeeWelfarePage } from './components/employee-welfare/EmployeeWelfarePage';
 import { BboPage } from './components/safety/BboPage';
@@ -386,20 +385,6 @@ export function App() {
         safetyRecords={recordsByModule.safety || []}
         employeeRecords={employeeDetailsRecords}
         onSubmitObservation={(record) => upsertRecord('safety', record, false)}
-      />
-    );
-  }
-
-  const isMobileGrievanceView =
-    typeof window !== 'undefined' &&
-    (new URLSearchParams(window.location.search).get('mobileGrievance') === '1' ||
-      window.location.hash.includes('mobile-grievance'));
-  if (isMobileGrievanceView) {
-    return (
-      <MobileGrievanceForm
-        poshRecords={recordsByModule.posh || []}
-        employeeRecords={employeeDetailsRecords}
-        onSubmitGrievance={(record) => upsertRecord('posh', record, false)}
       />
     );
   }

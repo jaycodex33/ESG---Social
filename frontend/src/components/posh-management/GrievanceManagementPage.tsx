@@ -9,6 +9,7 @@ import {
   Pencil,
   QrCode,
   RefreshCw,
+  Save,
   Search,
   Trash2,
   X,
@@ -23,6 +24,7 @@ import {
 import { EmptyTableState } from '../../shared/components/common/EmptyTableState';
 import { exportToSustain360Excel } from '../../shared/utils/styledExcelExport';
 import { EmployeeSearchInput } from '../employee-welfare/EmployeeSearchInput';
+import { AnimatedSelect } from '../../shared/components/common/AnimatedSelect';
 
 const PAGE_SIZE = 10;
 
@@ -703,7 +705,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
           aria-labelledby="grievance-form-title"
         >
           <div
-            className="animate-fade-slide-up relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden bg-white"
+            className="animate-fade-slide-up relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden bg-white"
             style={{
               border: '1px solid #CBD5E1',
               borderRadius: 16,
@@ -753,30 +755,38 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto px-6 py-5">
+              <div className="flex-1 overflow-y-auto rounded-xl border border-[#D5E5DC] bg-[#F3F8F5] px-5 py-4">
                 {formError && (
                   <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
                     {formError}
                   </div>
                 )}
 
+                <div className="mb-4 flex items-center gap-2">
+                  <span className="inline-block shrink-0 bg-[#063626]" style={{ width: 3, height: 14, borderRadius: 2 }} />
+                  <MessageSquare className="h-3.5 w-3.5 shrink-0 text-[#063626]" />
+                  <span className="text-[11px] font-bold uppercase text-[#063626]" style={{ letterSpacing: '0.05em' }}>
+                    Grievance Management
+                  </span>
+                </div>
+
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="block sm:col-span-2">
-                    <span className="mb-1.5 block text-[13px] font-semibold text-[#334155]">
+                    <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
                       Grievance ID
                     </span>
                     <input
                       type="text"
                       value={previewId}
                       readOnly
-                      className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-slate-50 px-3.5 font-mono text-[16px] font-semibold text-slate-700 outline-none"
+                      className="h-[42px] w-full rounded-lg border border-[#CBD5E1] bg-slate-50 px-3 font-mono text-[14px] font-semibold text-slate-700 outline-none"
                     />
                   </label>
 
                   <div>
                     <label
                       htmlFor="grievance-employee-name"
-                      className="mb-1.5 block text-[13px] font-semibold text-[#334155]"
+                      className="mb-2 block text-[13px] font-semibold text-[#334155]"
                     >
                       Employee Name *
                     </label>
@@ -824,48 +834,34 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
                     </div>
                   </div>
 
-                  <label className="block">
-                    <span className="mb-1.5 block text-[13px] font-semibold text-[#334155]">
+                  <div>
+                    <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
                       Department / Site *
                     </span>
-                    <select
+                    <AnimatedSelect
                       value={form.department}
-                      onChange={(event) =>
-                        setForm((prev) => ({ ...prev, department: event.target.value }))
-                      }
-                      className="h-12 w-full appearance-none rounded-xl border border-[#CBD5E1] bg-white px-3.5 pr-10 text-[16px] text-slate-900 outline-none transition focus:border-[#063626] focus:ring-2 focus:ring-[#063626]/15"
-                    >
-                      <option value="">Select department / site</option>
-                      {departmentOptions.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      onChange={(next) => setForm((prev) => ({ ...prev, department: next }))}
+                      options={departmentOptions}
+                      placeholder="Select department / site"
+                      className="flex h-[42px] w-full items-center rounded-lg border border-[#CBD5E1] bg-white px-3 text-[14px] text-slate-900 outline-none transition focus-within:border-[#063626] focus-within:shadow-[0_0_0_3px_rgba(6,54,38,0.12)]"
+                    />
+                  </div>
 
-                  <label className="block">
-                    <span className="mb-1.5 block text-[13px] font-semibold text-[#334155]">
+                  <div>
+                    <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
                       Grievance Category *
                     </span>
-                    <select
+                    <AnimatedSelect
                       value={form.category}
-                      onChange={(event) =>
-                        setForm((prev) => ({ ...prev, category: event.target.value }))
-                      }
-                      className="h-12 w-full appearance-none rounded-xl border border-[#CBD5E1] bg-white px-3.5 pr-10 text-[16px] text-slate-900 outline-none transition focus:border-[#063626] focus:ring-2 focus:ring-[#063626]/15"
-                    >
-                      <option value="">Select category</option>
-                      {categoryOptions.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      onChange={(next) => setForm((prev) => ({ ...prev, category: next }))}
+                      options={categoryOptions}
+                      placeholder="Select category"
+                      className="flex h-[42px] w-full items-center rounded-lg border border-[#CBD5E1] bg-white px-3 text-[14px] text-slate-900 outline-none transition focus-within:border-[#063626] focus-within:shadow-[0_0_0_3px_rgba(6,54,38,0.12)]"
+                    />
+                  </div>
 
                   <label className="block">
-                    <span className="mb-1.5 block text-[13px] font-semibold text-[#334155]">
+                    <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
                       Date Reported *
                     </span>
                     <input
@@ -874,32 +870,25 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
                       onChange={(event) =>
                         setForm((prev) => ({ ...prev, dateReported: event.target.value }))
                       }
-                      className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-[16px] text-slate-900 outline-none transition focus:border-[#063626] focus:ring-2 focus:ring-[#063626]/15"
+                      className="h-[42px] w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-[14px] text-slate-900 outline-none transition focus:border-[#063626] focus:shadow-[0_0_0_3px_rgba(6,54,38,0.12)]"
                     />
                   </label>
 
-                  <label className="block">
-                    <span className="mb-1.5 block text-[13px] font-semibold text-[#334155]">
+                  <div>
+                    <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
                       Status *
                     </span>
-                    <select
+                    <AnimatedSelect
                       value={form.status}
-                      onChange={(event) =>
-                        setForm((prev) => ({ ...prev, status: event.target.value }))
-                      }
-                      className="h-12 w-full appearance-none rounded-xl border border-[#CBD5E1] bg-white px-3.5 pr-10 text-[16px] text-slate-900 outline-none transition focus:border-[#063626] focus:ring-2 focus:ring-[#063626]/15"
-                    >
-                      <option value="">Select status</option>
-                      {statusOptions.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      onChange={(next) => setForm((prev) => ({ ...prev, status: next }))}
+                      options={statusOptions}
+                      placeholder="Select status"
+                      className="flex h-[42px] w-full items-center rounded-lg border border-[#CBD5E1] bg-white px-3 text-[14px] text-slate-900 outline-none transition focus-within:border-[#063626] focus-within:shadow-[0_0_0_3px_rgba(6,54,38,0.12)]"
+                    />
+                  </div>
 
                   <label className="block sm:col-span-2">
-                    <span className="mb-1.5 block text-[13px] font-semibold text-[#334155]">
+                    <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
                       Description *
                     </span>
                     <textarea
@@ -909,7 +898,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
                       }
                       rows={4}
                       placeholder="Describe the grievance in detail..."
-                      className="w-full resize-y rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-3 text-[16px] leading-relaxed text-slate-900 placeholder-slate-400 outline-none transition focus:border-[#063626] focus:ring-2 focus:ring-[#063626]/15"
+                      className="w-full resize-y rounded-lg border border-[#CBD5E1] bg-white px-3 py-2.5 text-[14px] leading-relaxed text-slate-900 placeholder-slate-400 outline-none transition focus:border-[#063626] focus:shadow-[0_0_0_3px_rgba(6,54,38,0.12)]"
                     />
                   </label>
                 </div>
@@ -930,7 +919,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
                   type="submit"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#063626] px-5 py-[9px] text-[13px] font-bold text-white shadow-sm transition hover:bg-[#0A3C2D]"
                 >
-                  <CheckCircle2 className="h-4 w-4" />
+                  <Save className="h-4 w-4" />
                   {editingRecord ? 'Update Grievance' : 'Register Grievance'}
                 </button>
               </div>

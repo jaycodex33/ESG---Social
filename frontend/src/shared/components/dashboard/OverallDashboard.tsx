@@ -1019,7 +1019,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
             )}
 
             {/* Column 2: Gender Distribution */}
-            {showWorkforce && genderSegments.length > 0 && (
+            {showWorkforce && (
               <div className="min-h-[360px] h-full flex flex-col justify-between">
                 <ChartCard title="GENDER DISTRIBUTION" index={nextIdx()} pdfId="gender" className="h-full">
                   <div className="flex-1 flex items-center justify-center">
