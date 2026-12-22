@@ -16,6 +16,7 @@ from .database import Base, check_connection, engine, get_db
 from .models import User
 from .routers import auth as auth_router
 from .routers import bbo as bbo_router
+from .routers import public as public_router
 from .routers import social as social_router
 
 app = FastAPI(title="SUTAIN 360 ESG Social API", version="1.0.0")
@@ -33,6 +34,7 @@ app.add_middleware(
 app.include_router(auth_router.router, prefix="/api/auth", tags=["auth"])
 app.include_router(social_router.router, prefix="/api/social", tags=["social"])
 app.include_router(bbo_router.router, prefix="/api/bbo", tags=["bbo"])
+app.include_router(public_router.router, prefix="/api", tags=["public"])
 
 # Static file serving for uploads
 UPLOAD_DIR = config.UPLOAD_DIR

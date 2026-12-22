@@ -639,9 +639,9 @@ export function exportModulePdf(options: PdfExportOptions): void {
     const cy = kpiCardTop - 72;
     const r = 40;
     const slices = [
-      { label: 'Compliant', count: compliantCount, rgb: '0.063 0.725 0.506' },
-      { label: 'Pending', count: pendingCount, rgb: '0.961 0.620 0.043' },
-      { label: 'Alert', count: alertCount, rgb: '0.937 0.267 0.267' },
+      { label: 'Compliant', count: compliantCount, rgb: '0.043 0.239 0.180' },
+      { label: 'Pending', count: pendingCount, rgb: '0.773 0.643 0.365' },
+      { label: 'Alert', count: alertCount, rgb: '0.726 0.404 0.404' },
     ];
     let ang = Math.PI / 2;
     const safeTot = Math.max(1, totalCount);

@@ -171,13 +171,13 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
   const qrLink = useMemo(
     () =>
       typeof window !== 'undefined'
-        ? `${window.location.origin}${window.location.pathname}#mobile-grievance`
-        : '#mobile-grievance',
+        ? `${window.location.origin}/public/grievance`
+        : '/public/grievance',
     []
   );
   const effectiveQrLink =
     isLocalhost && detectedIp
-      ? `http://${detectedIp}:${qrPort}/#mobile-grievance`
+      ? `http://${detectedIp}:${qrPort}/public/grievance`
       : qrLink;
 
   // Auto-detect the laptop Wi-Fi IP from the Vite dev middleware so the QR works

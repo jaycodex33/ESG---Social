@@ -591,11 +591,11 @@ export const CommunityImpactAssessmentPage: React.FC<{
             </div>
 
             <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="flex flex-1 flex-col overflow-hidden">
-              <div className="flex-1 space-y-4 overflow-y-auto bg-white px-6 py-5">
-                <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex-1 space-y-4 overflow-y-auto bg-[#F3F8F5] px-6 py-5">
+                <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
                   <div className="sm:col-span-2">
                     <div className="mb-2 flex items-center justify-between">
-                      <label className="text-[14px] font-semibold text-slate-700">
+                      <label className="text-[13px] font-semibold text-[#334155]">
                         Assessment Title / Project Name
                         <span className="ml-0.5 text-[#EF4444]">*</span>
                       </label>
@@ -629,7 +629,7 @@ export const CommunityImpactAssessmentPage: React.FC<{
 
                   <div>
                     <div className="mb-2 flex items-center justify-between">
-                      <label className="text-[14px] font-semibold text-slate-700">
+                      <label className="text-[13px] font-semibold text-[#334155]">
                         Community / Village Location
                         <span className="ml-0.5 text-[#EF4444]">*</span>
                       </label>
@@ -645,7 +645,7 @@ export const CommunityImpactAssessmentPage: React.FC<{
 
                   <div>
                     <div className="mb-2 flex items-center justify-between">
-                      <label className="text-[14px] font-semibold text-slate-700">
+                      <label className="text-[13px] font-semibold text-[#334155]">
                         Assessment Date
                         <span className="ml-0.5 text-[#EF4444]">*</span>
                       </label>
@@ -660,7 +660,7 @@ export const CommunityImpactAssessmentPage: React.FC<{
 
                   <div>
                     <div className="mb-2 flex items-center justify-between">
-                      <label className="text-[14px] font-semibold text-slate-700">
+                      <label className="text-[13px] font-semibold text-[#334155]">
                         Impact Category
                         <span className="ml-0.5 text-[#EF4444]">*</span>
                       </label>
@@ -678,7 +678,7 @@ export const CommunityImpactAssessmentPage: React.FC<{
 
                   <div>
                     <div className="mb-2 flex items-center justify-between">
-                      <label className="text-[14px] font-semibold text-slate-700">
+                      <label className="text-[13px] font-semibold text-[#334155]">
                         People / Families Benefited
                         <span className="ml-0.5 text-[#EF4444]">*</span>
                       </label>
@@ -694,7 +694,7 @@ export const CommunityImpactAssessmentPage: React.FC<{
 
                   <div>
                     <div className="mb-2 flex items-center justify-between">
-                      <label className="text-[14px] font-semibold text-slate-700">
+                      <label className="text-[13px] font-semibold text-[#334155]">
                         Impact Level / Rating
                         <span className="ml-0.5 text-[#EF4444]">*</span>
                       </label>
@@ -712,7 +712,7 @@ export const CommunityImpactAssessmentPage: React.FC<{
 
                   <div>
                     <div className="mb-2 flex items-center justify-between">
-                      <label className="text-[14px] font-semibold text-slate-700">
+                      <label className="text-[13px] font-semibold text-[#334155]">
                         Status
                         <span className="ml-0.5 text-[#EF4444]">*</span>
                       </label>
@@ -730,7 +730,7 @@ export const CommunityImpactAssessmentPage: React.FC<{
 
                   <div className="sm:col-span-2">
                     <div className="mb-2 flex items-center justify-between">
-                      <label className="text-[14px] font-semibold text-slate-700">
+                      <label className="text-[13px] font-semibold text-[#334155]">
                         Key Outcome / Summary
                       </label>
                     </div>
@@ -745,17 +745,17 @@ export const CommunityImpactAssessmentPage: React.FC<{
                 </div>
               </div>
 
-              <div className="bg-[#F8FAF9] px-6 py-4 border-t border-[#E2E8F0] flex justify-end gap-3">
+              <div className="bg-white px-6 py-[14px] border-t border-[#E2E8F0] flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg px-[14px] text-[13px] font-semibold text-slate-700 bg-white border border-[#CBD5E1] transition hover:bg-slate-50"
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-[18px] py-[9px] text-[13px] font-semibold text-[#334155] transition hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg px-[14px] text-[13px] font-semibold text-white bg-[#063626] border border-[#063626] transition hover:bg-[#0a3c2d]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#063626] px-5 py-[9px] text-[13px] font-bold text-white shadow-sm transition hover:bg-[#0A3C2D]"
                 >
                   {editingRecord ? 'Save Changes' : 'Create Assessment'}
                 </button>

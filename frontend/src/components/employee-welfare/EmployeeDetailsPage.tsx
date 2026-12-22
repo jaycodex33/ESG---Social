@@ -228,7 +228,7 @@ export const EmployeeDetailsPage: React.FC<EmployeeDetailsPageProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-[13px]">
             <thead>
-              <tr className="bg-[#F8FAF9]">
+              <tr className="bg-[#F8FAF9] sticky top-0 z-10">
                 <th className={`${thCls} text-center`}>S.No</th>
                 <th className={thCls}>
                   Employee ID

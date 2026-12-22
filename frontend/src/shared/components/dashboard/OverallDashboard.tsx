@@ -35,12 +35,7 @@ interface OverallDashboardProps {
   onSelectModule?: (id: ModuleId) => void;
 }
 
-const GREEN = '#063626';
-const EMERALD = '#10B981';
-const TEAL = '#0D9488';
-const AMBER = '#F59E0B';
-const BLUE = '#2563EB';
-const SLATE = '#94A3B8';
+const GREEN = '#0B3D2E';
 
 const recStr = (r: EsgRecord, ...keys: string[]) => {
   for (const k of keys) {
@@ -492,13 +487,22 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
     { label: 'Active Workforce', caption: 'Currently Active Staff', value: activeWorkforce, icon: UserCheck, bg: '#ECFDF5', badgeBorder: '#D1FAE5', color: '#059669' },
     { label: 'Employee Welfare', caption: 'Welfare Programs & Claims', value: welfare.length, icon: HeartHandshake, bg: '#FFF1F2', badgeBorder: '#FFE4E6', color: '#E11D48' },
     { label: 'CSR & Diversity', caption: 'Social & Inclusion Initiatives', value: sustainability.length, icon: HandHeart, bg: '#F5F3FF', badgeBorder: '#EDE9FE', color: '#7C3AED' },
-    { label: 'Grievances', caption: 'Total Cases Logged', value: grievances.length, icon: Scale, bg: '#EEF2FF', badgeBorder: '#E0E7FF', color: '#4F46E5' },
-    { label: 'Total Incidents', caption: 'Workplace Incident Reports', value: incidents.length, icon: Siren, bg: '#FEF2F2', badgeBorder: '#FEE2E2', color: '#DC2626' },
-    { label: 'BBO Observations', caption: 'Behavior Based Safety', value: bbo.length, icon: Eye, bg: '#ECFEFF', badgeBorder: '#CFFAFE', color: '#0891B2' },
-    { label: 'Near Miss', caption: 'Reported Potential Hazards', value: nearMiss.length, icon: Radar, bg: '#FFF7ED', badgeBorder: '#FFEDD5', color: '#EA580C' },
-    { label: 'Open Actions', caption: 'Pending Closure Across Modules', value: openActions, icon: AlertTriangle, bg: '#FFFBEB', badgeBorder: '#FEF3C7', color: '#D97706' },
-    { label: 'Closed Actions', caption: 'Resolved & Verified Items', value: closedActions, icon: CheckCircle2, bg: '#F0FDF4', badgeBorder: '#DCFCE7', color: '#16A34A' },
+    { label: 'Grievances', caption: 'Total Cases Logged', value: grievances.length, icon: Scale, bg: '#EEF2FF', badgeBorder: '#E0E7FF', color: '#527B9B' },
+    { label: 'Total Incidents', caption: 'Workplace Incident Reports', value: incidents.length, icon: Siren, bg: '#FEF2F2', badgeBorder: '#FEE2E2', color: '#B96767' },
+    { label: 'BBO Observations', caption: 'Behavior Based Safety', value: bbo.length, icon: Eye, bg: '#ECFEFF', badgeBorder: '#CFFAFE', color: '#269B8A' },
+    { label: 'Near Miss', caption: 'Reported Potential Hazards', value: nearMiss.length, icon: Radar, bg: '#FFF7ED', badgeBorder: '#FFEDD5', color: '#718B82' },
+    { label: 'Open Actions', caption: 'Pending Closure Across Modules', value: openActions, icon: AlertTriangle, bg: '#FFFBEB', badgeBorder: '#FEF3C7', color: '#C5A45D' },
+    { label: 'Closed Actions', caption: 'Resolved & Verified Items', value: closedActions, icon: CheckCircle2, bg: '#F0FDF4', badgeBorder: '#DCFCE7', color: '#198754' },
   ];
+
+  const deptColorMap: Record<string, string> = {
+    Operations: '#0B3D2E',
+    'HSE & Safety': '#198754',
+    IT: '#269B8A',
+    'Human Resources': '#76A890',
+    Maintenance: '#C5A45D',
+    Other: '#718B82',
+  };
 
   const deptSegments = useMemo<DonutSegment[]>(() => {
     const map = new Map<string, number>();
@@ -507,11 +511,14 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
       map.set(d, (map.get(d) || 0) + 1);
     });
     const sorted = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
-    const colors = [GREEN, EMERALD, TEAL, AMBER, BLUE, SLATE];
     const top = sorted.slice(0, 5);
     const other = sorted.slice(5).reduce((a, [, v]) => a + v, 0);
-    const segs = top.map(([label, value], i) => ({ label, value, color: colors[i] }));
-    if (other > 0) segs.push({ label: 'Other', value: other, color: SLATE });
+    const segs = top.map(([label, value], i) => ({
+      label,
+      value,
+      color: deptColorMap[label] ?? Object.values(deptColorMap)[i % Object.values(deptColorMap).length],
+    }));
+    if (other > 0) segs.push({ label: 'Other', value: other, color: deptColorMap.Other });
     return segs;
   }, [employees]);
 
@@ -525,9 +532,9 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
     const total = male + female + others;
     return total > 0
       ? [
-          { label: 'Male', value: male, color: '#dc2626' },
-          { label: 'Female', value: female, color: '#eab308' },
-          { label: 'Others', value: others, color: '#94a3b8' },
+          { label: 'Male', value: male, color: '#0B3D2E' },
+          { label: 'Female', value: female, color: '#76A890' },
+          { label: 'Others', value: others, color: '#A8CDB8' },
         ].filter((s) => s.value > 0)
       : [];
   }, [employees]);
@@ -546,10 +553,10 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
   const socialWelfareRows = useMemo(() => {
     const byCode = (code: string) => sustainability.filter((r) => r.subModuleCode === code).length;
     return [
-      { label: 'Employee Welfare', value: welfare.length, color: '#4F46E5' },
-      { label: 'Equal Pay', value: byCode('SPM.E'), color: '#2563EB' },
-      { label: 'CSR Activities', value: byCode('SPM.C'), color: '#10B981' },
-      { label: 'Community Impact', value: byCode('SPM.I'), color: '#EF4444' },
+      { label: 'Employee Welfare', value: welfare.length, color: '#0B3D2E' },
+      { label: 'Equal Pay', value: byCode('SPM.E'), color: '#198754' },
+      { label: 'CSR Activities', value: byCode('SPM.C'), color: '#269B8A' },
+      { label: 'Community Impact', value: byCode('SPM.I'), color: '#76A890' },
     ];
   }, [sustainability, welfare]);
 
@@ -1039,11 +1046,11 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                   <div className="flex-1 flex flex-col items-center justify-center gap-2">
                     <div className="mb-3 flex items-center justify-center gap-5">
                       <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155]">
-                        <span className="h-[10px] w-[10px] rounded-[3px]" style={{ backgroundColor: '#10B981' }} />
+                        <span className="h-[10px] w-[10px] rounded-[3px]" style={{ backgroundColor: '#198754' }} />
                         Closed
                       </span>
                       <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155]">
-                        <span className="h-[10px] w-[10px] rounded-[3px]" style={{ backgroundColor: '#F59E0B' }} />
+                        <span className="h-[10px] w-[10px] rounded-[3px]" style={{ backgroundColor: '#C5A45D' }} />
                         Open
                       </span>
                     </div>
@@ -1073,7 +1080,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                               style={{
                                 width: mounted ? `${(row.closed / ocAxis.axisMax) * 100}%` : '0%',
                                 minWidth: row.closed > 0 ? 22 : 0,
-                                backgroundColor: '#10B981',
+                                backgroundColor: '#198754',
                                 borderRadius: '0 5px 5px 0',
                                 transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
                                 transitionDelay: `${rowIdx * 160}ms`,
@@ -1086,7 +1093,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                               style={{
                                 width: mounted ? `${(row.open / ocAxis.axisMax) * 100}%` : '0%',
                                 minWidth: row.open > 0 ? 22 : 0,
-                                backgroundColor: '#F59E0B',
+                                backgroundColor: '#C5A45D',
                                 borderRadius: '0 5px 5px 0',
                                 transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
                                 transitionDelay: `${rowIdx * 160 + 90}ms`,
@@ -1102,11 +1109,11 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                             <div className="text-[12px] font-bold text-[#0F172A]">{row.label}</div>
                             <div className="mt-0.5 flex items-center gap-3 text-[11.5px] text-[#334155]">
                               <span className="flex items-center gap-1">
-                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#10B981' }} />
+                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#198754' }} />
                                 Closed: <span className="font-bold text-[#0F172A]">{row.closed}</span>
                               </span>
                               <span className="flex items-center gap-1">
-                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#F59E0B' }} />
+                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#C5A45D' }} />
                                 Open: <span className="font-bold text-[#0F172A]">{row.open}</span>
                               </span>
                             </div>

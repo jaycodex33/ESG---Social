@@ -32,6 +32,10 @@ import { IncidentReportFormModal } from './components/safety/IncidentReportFormM
 import { CSRActivitiesPage } from './components/sustainability/CSRActivitiesPage';
 import { EqualPayPage } from './components/sustainability/EqualPayPage';
 import { CommunityImpactAssessmentPage } from './components/sustainability/CommunityImpactAssessmentPage';
+import { PublicBboPage } from './components/public/PublicBboPage';
+import { PublicBboQRPage } from './components/public/PublicBboQRPage';
+import { PublicGrievancePage } from './components/public/PublicGrievancePage';
+import { PublicGrievanceQRPage } from './components/public/PublicGrievanceQRPage';
 
 export function App() {
   const { user, signIn, signUp, signOut } = useAuth();
@@ -346,6 +350,22 @@ export function App() {
     }).catch(() => undefined);
   }, [employeeDirectoryJson]);
 
+  // Public routes: grievance and BBO submission forms accessible without login
+  // (QR-scanned mobile users land here directly).
+  const publicPath = typeof window !== 'undefined' ? window.location.pathname : '';
+  if (publicPath === '/public/grievance') {
+    return <PublicGrievancePage />;
+  }
+  if (publicPath === '/public/bbo') {
+    return <PublicBboPage />;
+  }
+  if (publicPath === '/grievance-qr') {
+    return <PublicGrievanceQRPage />;
+  }
+  if (publicPath === '/bbo-qr') {
+    return <PublicBboQRPage />;
+  }
+
   // Site / Plant options synced with the Dashboard Site filter: config base
   // options plus every site value present across all module records.
   const dashboardSiteOptions = (() => {
@@ -502,7 +522,7 @@ export function App() {
                 width: '100%',
                 minWidth: 0,
                 boxSizing: 'border-box',
-                overflow: 'hidden',
+                overflowY: 'auto',
               }}
             >
               <div
@@ -522,7 +542,7 @@ export function App() {
               ) : (
                 <div
                   key={`${activeModule}-${activeSubFilter || 'all'}-${isOverview ? 'overview' : 'module'}`}
-                  className="module-fade-in flex min-h-0 flex-1 flex-col overflow-hidden"
+                  className="module-fade-in flex min-h-0 flex-1 flex-col"
                 >
               {isOverview ? (
                 <OverallDashboard

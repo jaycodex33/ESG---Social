@@ -300,7 +300,7 @@ export const DataTable: React.FC<DataTableProps> = ({
           /* Employee Welfare Table Columns */
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="bg-[#F4F6FA] text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
+              <tr className="bg-[#F4F6FA] sticky top-0 z-10 text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
                 <th className="whitespace-nowrap px-3.5 py-2.5 text-center">S.No</th>
                 <th className="whitespace-nowrap px-3.5 py-2.5">Welfare Record ID<ThFilterButton label="Welfare Record ID" active={Boolean(colFilters["Welfare Record ID"])} open={openColFilter === "Welfare Record ID"} onToggle={() => toggleColFilter("Welfare Record ID")}><TextFilterPopover value={colFilters["Welfare Record ID"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Welfare Record ID", v)} onApply={(v) => applyColFilter("Welfare Record ID", v)} /></ThFilterButton></th>
                 <th className="whitespace-nowrap px-3.5 py-2.5">Employee ID<ThFilterButton label="Employee ID" active={Boolean(colFilters["Employee ID"])} open={openColFilter === "Employee ID"} onToggle={() => toggleColFilter("Employee ID")}><TextFilterPopover value={colFilters["Employee ID"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Employee ID", v)} onApply={(v) => applyColFilter("Employee ID", v)} /></ThFilterButton></th>
@@ -421,7 +421,7 @@ export const DataTable: React.FC<DataTableProps> = ({
                Observation ID | Date & Time | Site & Zone | Observer | Observation Type | Behavior Category | Immediate Action | Follow-up Status | Photos | Actions */
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="bg-[#F4F6FA] text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
+                <tr className="bg-[#F4F6FA] sticky top-0 z-10 text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
                   <th className="whitespace-nowrap px-3 py-2.5 text-center">S.No</th>
                   <th className="whitespace-nowrap px-3.5 py-2.5">Observation ID<ThFilterButton label="Observation ID" active={Boolean(colFilters["Observation ID"])} open={openColFilter === "Observation ID"} onToggle={() => toggleColFilter("Observation ID")}><TextFilterPopover value={colFilters["Observation ID"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Observation ID", v)} onApply={(v) => applyColFilter("Observation ID", v)} /></ThFilterButton></th>
                   <th className="whitespace-nowrap px-3 py-2.5">Date & Time<ThFilterButton label="Date & Time" active={Boolean(colFilters["Date & Time"])} open={openColFilter === "Date & Time"} onToggle={() => toggleColFilter("Date & Time")}><TextFilterPopover type="date" value={colFilters["Date & Time"] || ""} onLiveChange={(v) => applyColFilterLive("Date & Time", v)} onApply={(v) => applyColFilter("Date & Time", v)} /></ThFilterButton></th>
@@ -506,7 +506,7 @@ export const DataTable: React.FC<DataTableProps> = ({
                Near Miss ID | Date & Time | Site & Location | Hazard Category | Severity | Action Owner | Target Date | CAPA Status | Evidence | Actions */
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="bg-[#F4F6FA] text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
+                <tr className="bg-[#F4F6FA] sticky top-0 z-10 text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
                   <th className="whitespace-nowrap px-3.5 py-2.5">Near Miss ID<ThFilterButton label="Near Miss ID" active={Boolean(colFilters["Near Miss ID"])} open={openColFilter === "Near Miss ID"} onToggle={() => toggleColFilter("Near Miss ID")}><TextFilterPopover value={colFilters["Near Miss ID"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Near Miss ID", v)} onApply={(v) => applyColFilter("Near Miss ID", v)} /></ThFilterButton></th>
                   <th className="whitespace-nowrap px-3 py-2.5">Date & Time<ThFilterButton label="Date & Time" active={Boolean(colFilters["Date & Time"])} open={openColFilter === "Date & Time"} onToggle={() => toggleColFilter("Date & Time")}><TextFilterPopover type="date" value={colFilters["Date & Time"] || ""} onLiveChange={(v) => applyColFilterLive("Date & Time", v)} onApply={(v) => applyColFilter("Date & Time", v)} /></ThFilterButton></th>
                   <th className="whitespace-nowrap px-3.5 py-2.5">Site & Location<ThFilterButton label="Site & Location" active={Boolean(colFilters["Site & Location"])} open={openColFilter === "Site & Location"} onToggle={() => toggleColFilter("Site & Location")}><SelectFilterPopover options={optionsForLabel("Site & Location")} value={colFilters["Site & Location"] || ""} onApply={(v) => applyColFilter("Site & Location", v)} /></ThFilterButton></th>
@@ -585,7 +585,7 @@ export const DataTable: React.FC<DataTableProps> = ({
                Incident ID | Date & Time | Site & Zone | Classification | Affected Person | Injury & Body Part | Lost Days | Investigation Status | Reports | Actions */
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="bg-[#F4F6FA] text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
+                <tr className="bg-[#F4F6FA] sticky top-0 z-10 text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
                   <th className="whitespace-nowrap px-3.5 py-2.5">Incident ID<ThFilterButton label="Incident ID" active={Boolean(colFilters["Incident ID"])} open={openColFilter === "Incident ID"} onToggle={() => toggleColFilter("Incident ID")}><TextFilterPopover value={colFilters["Incident ID"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Incident ID", v)} onApply={(v) => applyColFilter("Incident ID", v)} /></ThFilterButton></th>
                   <th className="whitespace-nowrap px-3 py-2.5">Date & Time<ThFilterButton label="Date & Time" active={Boolean(colFilters["Date & Time"])} open={openColFilter === "Date & Time"} onToggle={() => toggleColFilter("Date & Time")}><TextFilterPopover type="date" value={colFilters["Date & Time"] || ""} onLiveChange={(v) => applyColFilterLive("Date & Time", v)} onApply={(v) => applyColFilter("Date & Time", v)} /></ThFilterButton></th>
                   <th className="whitespace-nowrap px-3.5 py-2.5">Site & Zone<ThFilterButton label="Site & Zone" active={Boolean(colFilters["Site & Zone"])} open={openColFilter === "Site & Zone"} onToggle={() => toggleColFilter("Site & Zone")}><SelectFilterPopover options={optionsForLabel("Site & Zone")} value={colFilters["Site & Zone"] || ""} onApply={(v) => applyColFilter("Site & Zone", v)} /></ThFilterButton></th>
@@ -635,7 +635,7 @@ export const DataTable: React.FC<DataTableProps> = ({
           /* GHG & Carbon Emissions Management Table */
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="bg-[#F4F6FA] text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
+              <tr className="bg-[#F4F6FA] sticky top-0 z-10 text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
                 <th className="whitespace-nowrap px-3 py-2.5 text-center">S.No</th>
                 <th className="whitespace-nowrap px-3.5 py-2.5">Emission ID<ThFilterButton label="Emission ID" active={Boolean(colFilters["Emission ID"])} open={openColFilter === "Emission ID"} onToggle={() => toggleColFilter("Emission ID")}><TextFilterPopover value={colFilters["Emission ID"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Emission ID", v)} onApply={(v) => applyColFilter("Emission ID", v)} /></ThFilterButton></th>
                 <th className="whitespace-nowrap px-3.5 py-2.5">Reporting Date<ThFilterButton label="Reporting Date" active={Boolean(colFilters["Reporting Date"])} open={openColFilter === "Reporting Date"} onToggle={() => toggleColFilter("Reporting Date")}><TextFilterPopover type="date" value={colFilters["Reporting Date"] || ""} onLiveChange={(v) => applyColFilterLive("Reporting Date", v)} onApply={(v) => applyColFilter("Reporting Date", v)} /></ThFilterButton></th>
@@ -743,7 +743,7 @@ export const DataTable: React.FC<DataTableProps> = ({
           /* Water Management Table */
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="bg-[#F4F6FA] text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
+              <tr className="bg-[#F4F6FA] sticky top-0 z-10 text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
                 <th className="whitespace-nowrap px-3 py-2.5 text-center">S.No</th>
                 <th className="whitespace-nowrap px-3.5 py-2.5">Water Record ID<ThFilterButton label="Water Record ID" active={Boolean(colFilters["Water Record ID"])} open={openColFilter === "Water Record ID"} onToggle={() => toggleColFilter("Water Record ID")}><TextFilterPopover value={colFilters["Water Record ID"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Water Record ID", v)} onApply={(v) => applyColFilter("Water Record ID", v)} /></ThFilterButton></th>
                 <th className="whitespace-nowrap px-3.5 py-2.5">Reporting Date<ThFilterButton label="Reporting Date" active={Boolean(colFilters["Reporting Date"])} open={openColFilter === "Reporting Date"} onToggle={() => toggleColFilter("Reporting Date")}><TextFilterPopover type="date" value={colFilters["Reporting Date"] || ""} onLiveChange={(v) => applyColFilterLive("Reporting Date", v)} onApply={(v) => applyColFilter("Reporting Date", v)} /></ThFilterButton></th>
@@ -895,7 +895,7 @@ export const DataTable: React.FC<DataTableProps> = ({
           /* Dynamic Sub-Module Field Columns matching the selected sub-module */
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="bg-[#F4F6FA] text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
+              <tr className="bg-[#F4F6FA] sticky top-0 z-10 text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
                 <th className="whitespace-nowrap px-3 py-2.5 text-center">S.No</th>
                 {dynamicColumns.fields.map((f) => (
                   <th
@@ -1035,7 +1035,7 @@ export const DataTable: React.FC<DataTableProps> = ({
           /* Waste Management Table */
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="bg-[#F4F6FA] text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
+              <tr className="bg-[#F4F6FA] sticky top-0 z-10 text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
                 <th className="whitespace-nowrap px-3 py-2.5 text-center">S.No</th>
                 <th className="whitespace-nowrap px-3.5 py-2.5">Waste Record ID<ThFilterButton label="Waste Record ID" active={Boolean(colFilters["Waste Record ID"])} open={openColFilter === "Waste Record ID"} onToggle={() => toggleColFilter("Waste Record ID")}><TextFilterPopover value={colFilters["Waste Record ID"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Waste Record ID", v)} onApply={(v) => applyColFilter("Waste Record ID", v)} /></ThFilterButton></th>
                 <th className="whitespace-nowrap px-3.5 py-2.5">Reporting Date<ThFilterButton label="Reporting Date" active={Boolean(colFilters["Reporting Date"])} open={openColFilter === "Reporting Date"} onToggle={() => toggleColFilter("Reporting Date")}><TextFilterPopover type="date" value={colFilters["Reporting Date"] || ""} onLiveChange={(v) => applyColFilterLive("Reporting Date", v)} onApply={(v) => applyColFilter("Reporting Date", v)} /></ThFilterButton></th>
@@ -1157,7 +1157,7 @@ export const DataTable: React.FC<DataTableProps> = ({
           /* Energy Management Table */
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="bg-[#F4F6FA] text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
+              <tr className="bg-[#F4F6FA] sticky top-0 z-10 text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
                 <th className="whitespace-nowrap px-3 py-2.5 text-center">S.No</th>
                 <th className="whitespace-nowrap px-3.5 py-2.5">Energy Record ID<ThFilterButton label="Energy Record ID" active={Boolean(colFilters["Energy Record ID"])} open={openColFilter === "Energy Record ID"} onToggle={() => toggleColFilter("Energy Record ID")}><TextFilterPopover value={colFilters["Energy Record ID"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Energy Record ID", v)} onApply={(v) => applyColFilter("Energy Record ID", v)} /></ThFilterButton></th>
                 <th className="whitespace-nowrap px-3.5 py-2.5">Reporting Date<ThFilterButton label="Reporting Date" active={Boolean(colFilters["Reporting Date"])} open={openColFilter === "Reporting Date"} onToggle={() => toggleColFilter("Reporting Date")}><TextFilterPopover type="date" value={colFilters["Reporting Date"] || ""} onLiveChange={(v) => applyColFilterLive("Reporting Date", v)} onApply={(v) => applyColFilter("Reporting Date", v)} /></ThFilterButton></th>
@@ -1276,7 +1276,7 @@ export const DataTable: React.FC<DataTableProps> = ({
           /* Standard Social Data Table */
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="bg-[#F4F6FA] text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
+              <tr className="bg-[#F4F6FA] sticky top-0 z-10 text-[11.5px] font-extrabold uppercase tracking-[0.04em] text-[#0F172A]">
                 <th className="whitespace-nowrap px-4 py-2.5">Module<ThFilterButton label="Module" active={Boolean(colFilters["Module"])} open={openColFilter === "Module"} onToggle={() => toggleColFilter("Module")}><TextFilterPopover value={colFilters["Module"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Module", v)} onApply={(v) => applyColFilter("Module", v)} /></ThFilterButton></th>
                 <th className="whitespace-nowrap px-4 py-2.5">Date<ThFilterButton label="Date" active={Boolean(colFilters["Date"])} open={openColFilter === "Date"} onToggle={() => toggleColFilter("Date")}><TextFilterPopover type="date" value={colFilters["Date"] || ""} onLiveChange={(v) => applyColFilterLive("Date", v)} onApply={(v) => applyColFilter("Date", v)} /></ThFilterButton></th>
                 <th className="whitespace-nowrap px-4 py-2.5">Time<ThFilterButton label="Time" active={Boolean(colFilters["Time"])} open={openColFilter === "Time"} onToggle={() => toggleColFilter("Time")}><TextFilterPopover value={colFilters["Time"] || ""} placeholder="Filter..." onLiveChange={(v) => applyColFilterLive("Time", v)} onApply={(v) => applyColFilter("Time", v)} /></ThFilterButton></th>
