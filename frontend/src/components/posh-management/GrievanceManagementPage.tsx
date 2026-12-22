@@ -22,6 +22,7 @@ import {
 } from '../../shared/components/dashboard/RecordsToolbar';
 import { EmptyTableState } from '../../shared/components/common/EmptyTableState';
 import { exportToSustain360Excel } from '../../shared/utils/styledExcelExport';
+import { EmployeeSearchInput } from '../employee-welfare/EmployeeSearchInput';
 
 const PAGE_SIZE = 10;
 
@@ -39,6 +40,7 @@ const STATUSES = ['Open', 'In Progress', 'Resolved / Closed'];
 
 interface GrievanceManagementPageProps {
   records: EsgRecord[];
+  employeeRecords: EsgRecord[];
   onSave: (record: EsgRecord, isEdit: boolean) => void;
   onDelete: (id: string) => void;
   onSyncExternalRecords?: (records: EsgRecord[]) => void;
@@ -130,6 +132,7 @@ const emptyForm = (): GrievanceFormState => ({
 
 export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = ({
   records,
+  employeeRecords,
   onSave,
   onDelete,
   onSyncExternalRecords,
@@ -149,6 +152,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<EsgRecord | null>(null);
   const [form, setForm] = useState<GrievanceFormState>(emptyForm);
+  const [selectedEmployee, setSelectedEmployee] = useState<EsgRecord | null>(null);
   const [formError, setFormError] = useState('');
   const [qrOpen, setQrOpen] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -323,11 +327,16 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
     setEditingRecord(null);
     setForm(emptyForm());
     setFormError('');
+    setSelectedEmployee(null);
     setIsFormOpen(true);
   };
 
   const openEdit = (rec: EsgRecord) => {
     const name = String(rec.employeeName || '');
+    const emp = employeeRecords.find(
+      (e) => String(e.fullName || e.employeeName || '').trim() === name.trim()
+    );
+    setSelectedEmployee(emp || null);
     setEditingRecord(rec);
     setForm({
       employeeName: name,
@@ -371,6 +380,14 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
       return;
     }
 
+    // Auto-fill Department from the selected employee record when possible
+    const resolvedDepartment =
+      form.department || (selectedEmployee ? String(selectedEmployee.department || '') : '');
+    if (!resolvedDepartment) {
+      setFormError('Department / Site is required.');
+      return;
+    }
+
     const now = new Date();
     const isEdit = Boolean(editingRecord);
     const record: EsgRecord = {
@@ -382,7 +399,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
       grievanceDate: form.dateReported,
       employeeName: form.isAnonymous ? 'Anonymous' : form.employeeName.trim(),
       isAnonymous: form.isAnonymous ? 'true' : 'false',
-      department: form.department,
+      department: resolvedDepartment,
       grievanceCategory: form.category,
       grievanceDescription: form.description.trim(),
       grievanceStatus: form.status,
@@ -764,20 +781,29 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
                       Employee Name *
                     </label>
                     <div className="flex items-center gap-3">
-                      <input
-                        id="grievance-employee-name"
-                        type="text"
+                      <EmployeeSearchInput
                         value={form.isAnonymous ? 'Anonymous' : form.employeeName}
+                        employees={employeeRecords}
+                        placeholder={form.isAnonymous ? 'Anonymous' : 'Search by employee name or ID...'}
                         disabled={form.isAnonymous}
-                        onChange={(event) =>
+                        onTextChange={(text) =>
                           setForm((prev) => ({
                             ...prev,
-                            employeeName: event.target.value,
+                            employeeName: text,
                             isAnonymous: false,
+                            department: '',
                           }))
                         }
-                        placeholder={form.isAnonymous ? 'Anonymous' : 'Enter employee name'}
-                        className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-[16px] text-slate-900 placeholder-slate-400 outline-none transition focus:border-[#063626] focus:ring-2 focus:ring-[#063626]/15 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+                        onSelectEmployee={(emp) => {
+                          const name = String(emp.fullName || emp.employeeName || '').trim();
+                          setForm((prev) => ({
+                            ...prev,
+                            employeeName: name,
+                            department: String(emp.department || ''),
+                            isAnonymous: false,
+                          }));
+                          setSelectedEmployee(emp);
+                        }}
                       />
                       <label className="flex shrink-0 items-center gap-2 text-[13px] font-semibold text-[#334155]">
                         <input
@@ -787,9 +813,8 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
                             setForm((prev) => ({
                               ...prev,
                               isAnonymous: event.target.checked,
-                              employeeName: event.target.checked
-                                ? 'Anonymous'
-                                : '',
+                              employeeName: event.target.checked ? 'Anonymous' : '',
+                              department: event.target.checked ? '' : prev.department,
                             }))
                           }
                           className="h-4 w-4 accent-[#063626]"

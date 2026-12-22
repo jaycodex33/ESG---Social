@@ -553,6 +553,7 @@ export function App() {
               ) : activeModule === 'posh' && activeSubFilter === 'POSH.G' ? (
                 <GrievanceManagementPage
                   records={recordsByModule.posh || []}
+                  employeeRecords={employeeDetailsRecords}
                   onSave={(record, isEdit) => {
                     upsertRecord('posh', record, isEdit);
                     setLatestAddedId(record.id);
