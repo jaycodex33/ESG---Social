@@ -784,11 +784,11 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
                   </label>
 
                   <div>
-                    <label
+                      <label
                       htmlFor="grievance-employee-name"
                       className="mb-2 block text-[13px] font-semibold text-[#334155]"
                     >
-                      Employee Name *
+                      Employee Name <span className="text-[#EF4444]">*</span>
                     </label>
                     <div className="flex items-center gap-3">
                       <EmployeeSearchInput
@@ -836,7 +836,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
 
                   <div>
                     <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
-                      Department / Site *
+                      Department / Site <span className="text-[#EF4444]">*</span>
                     </span>
                     <AnimatedSelect
                       value={form.department}
@@ -849,7 +849,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
 
                   <div>
                     <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
-                      Grievance Category *
+                      Grievance Category <span className="text-[#EF4444]">*</span>
                     </span>
                     <AnimatedSelect
                       value={form.category}
@@ -862,7 +862,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
 
                   <label className="block">
                     <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
-                      Date Reported *
+                      Date Reported <span className="text-[#EF4444]">*</span>
                     </span>
                     <input
                       type="date"
@@ -876,7 +876,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
 
                   <div>
                     <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
-                      Status *
+                      Status <span className="text-[#EF4444]">*</span>
                     </span>
                     <AnimatedSelect
                       value={form.status}
@@ -889,7 +889,7 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
 
                   <label className="block sm:col-span-2">
                     <span className="mb-2 block text-[13px] font-semibold text-[#334155]">
-                      Description *
+                      Description <span className="text-[#EF4444]">*</span>
                     </span>
                     <textarea
                       value={form.description}

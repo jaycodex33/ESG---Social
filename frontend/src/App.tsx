@@ -35,7 +35,7 @@ import { CommunityImpactAssessmentPage } from './components/sustainability/Commu
 
 export function App() {
   const { user, signIn, signUp, signOut } = useAuth();
-  const { recordsByModule, upsertRecord, bulkInsertLocal, deleteRecord } = useEsgStorage();
+  const { recordsByModule, upsertRecord, bulkUpsertRecords, deleteRecord } = useEsgStorage();
 
   // Main Portal (before login) -> redirects to Overall ESG Dashboard / Modules after login
   const [, setSurface] = useState<'portal' | 'modules'>('modules');
@@ -303,7 +303,7 @@ export function App() {
 
   const handleBulkImportEmployees = (records: EsgRecord[]) => {
     if (records.length === 0) return;
-    bulkInsertLocal('employeeDetails', records);
+    bulkUpsertRecords('employeeDetails', records);
     setLatestAddedId(records[0].id);
     setToastMessage(
       `${records.length} employee record${records.length === 1 ? '' : 's'} imported successfully.`
@@ -594,7 +594,7 @@ export function App() {
                     setLatestAddedId(rec.id);
                     setToastMessage('BBO observation marked as closed.');
                   }}
-                  onSyncExternalRecords={(items) => bulkInsertLocal('safety', items)}
+                  onSyncExternalRecords={(items) => bulkUpsertRecords('safety', items)}
                 />
               ) : activeModule === 'safety' && activeSubFilter === 'SAF.N' ? (
                 <NearMissPage

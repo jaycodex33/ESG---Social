@@ -36,6 +36,53 @@ export interface BboAnalysisResult {
 const VALID_EXTENSIONS = ['.jpg', '.jpeg', '.png'];
 const VALID_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
 
+const TOKEN_KEY = 'sustain360_esg_token_v2';
+const TOKEN_KEY_SESSION = 'sustain360_esg_token_v2_session';
+const SESSION_ONLY_KEY = 'sustain360_esg_session_only';
+
+function readSessionStorage(key: string, legacyKey: string): string | null {
+  try {
+    const current = sessionStorage.getItem(key);
+    if (current) return current;
+    const legacy = sessionStorage.getItem(legacyKey);
+    if (legacy) {
+      sessionStorage.setItem(key, legacy);
+      sessionStorage.removeItem(legacyKey);
+      return legacy;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function readMigrated(key: string, legacyKey: string): string | null {
+  try {
+    const current = localStorage.getItem(key);
+    if (current) return current;
+    const legacy = localStorage.getItem(legacyKey);
+    if (legacy) {
+      localStorage.setItem(key, legacy);
+      localStorage.removeItem(legacyKey);
+      return legacy;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function getStoredBboToken(): string | null {
+  try {
+    if (localStorage.getItem(SESSION_ONLY_KEY) === '1') {
+      return readSessionStorage(TOKEN_KEY_SESSION, 'ecopulse_esg_token_v2_session');
+    }
+    return readMigrated(TOKEN_KEY, 'ecopulse_esg_token_v2');
+  } catch {
+    return null;
+  }
+}
+
 export function isValidBboImage(file: File): boolean {
   const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
   return VALID_EXTENSIONS.includes(ext) || VALID_MIME_TYPES.includes(file.type.toLowerCase());
@@ -380,11 +427,14 @@ export async function analyzeSafetyObservationImage(file: File): Promise<BboAnal
     const formData = new FormData();
     formData.append('file', file);
 
+    const token = getStoredBboToken();
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 4000);
 
     const res = await fetch('/api/social/safety/analyze-bbo-image', {
       method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
       signal: controller.signal,
     });
