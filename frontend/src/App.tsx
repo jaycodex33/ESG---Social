@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { HelpCircle, LogOut } from 'lucide-react';
 import { EsgRecord, ModuleId, SubModuleTag } from './shared/types/esg';
+import { UserAvatarMenu } from './shared/components/common/UserAvatarMenu';
 import { MODULE_CONFIGS } from './shared/config/modulesRegistry';
 import { useEsgStorage } from './shared/hooks/useEsgStorage';
 import { useAuth } from './shared/hooks/useAuth';
@@ -445,6 +445,9 @@ export function App() {
             onSelectSubModule={handleSelectSubModule}
             onExportAllCsv={handleExportAllCsv}
             onExportAllPdf={handleExportAllPdf}
+            userFullName={user.fullName}
+            userEmail={user.email}
+            onSignOut={handleSignOut}
           />
 
           {/* Right Workspace */}
@@ -487,23 +490,11 @@ export function App() {
                 </div>
 
                 <div className="flex shrink-0 items-center" style={{ gap: 14 }}>
-                  <button
-                    type="button"
-                    title="Help"
-                    aria-label="Help"
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E8F0] text-[#64748B] transition hover:bg-slate-50"
-                  >
-                    <HelpCircle className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    title="Sign Out"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-[14px] text-[13px] font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Sign Out</span>
-                  </button>
+                  <UserAvatarMenu
+                    fullName={user.fullName}
+                    email={user.email}
+                    onSignOut={handleSignOut}
+                  />
                 </div>
               </div>
             </header>

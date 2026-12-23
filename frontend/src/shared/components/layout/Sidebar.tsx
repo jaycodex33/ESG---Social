@@ -2,13 +2,13 @@ import React, { useState, useEffect } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
-  HelpCircle,
   LayoutDashboard,
   Menu,
   MessageSquare,
   Plus,
   X,
 } from 'lucide-react';
+import { UserAvatarMenu } from '../common/UserAvatarMenu';
 import esgLogo from '../../../assets/esgq.png';
 import jayLogo from '../../../assets/jay.png';
 
@@ -24,6 +24,9 @@ interface SidebarProps {
   onSelectSubModule: (id: ModuleId, subCode: string) => void;
   onExportAllCsv: () => void;
   onExportAllPdf: () => void;
+  userFullName?: string;
+  userEmail?: string;
+  onSignOut: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -32,6 +35,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectOverview,
   onSelectModule,
   onSelectSubModule,
+  userFullName,
+  userEmail,
+  onSignOut,
 }) => {
   const [socialOpen, setSocialOpen] = useState(true);
   const [expandedModules, setExpandedModules] = useState<Partial<Record<ModuleId, boolean>>>(() =>
@@ -282,20 +288,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
         <div className="flex shrink-0 items-center" style={{ gap: 14 }}>
-          <button
-            type="button"
-            title="Help"
-            className="flex items-center justify-center text-slate-500"
-            style={{ width: 36, height: 36, border: '1px solid #E2E8F0', borderRadius: 9999 }}
-          >
-            <HelpCircle className="h-4 w-4" />
-          </button>
-          <div
-            className="flex items-center justify-center rounded-full bg-[#063626] font-bold text-white"
-            style={{ width: 36, height: 36 }}
-          >
-            A
-          </div>
+          <UserAvatarMenu
+            fullName={userFullName}
+            email={userEmail}
+            onSignOut={onSignOut}
+          />
         </div>
       </div>
 

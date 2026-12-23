@@ -504,3 +504,21 @@ select option {
 .login-loading-bar {
   animation: loginLoadingFill 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+@keyframes pdfWaveBar {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.pdf-wave-bar {
+  transform-origin: bottom;
+  will-change: transform, opacity;
+  animation: pdfWaveBar 0.9s ease-in-out infinite;
+}

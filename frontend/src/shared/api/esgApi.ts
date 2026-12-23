@@ -2,6 +2,22 @@ import { EsgRecord, ModuleId } from '../types/esg';
 
 const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) || '').replace(/\/+$/, '');
 
+const TOKEN_KEY = 'sustain360_esg_token_v2';
+const TOKEN_KEY_SESSION = 'sustain360_esg_token_v2_session';
+const SESSION_ONLY_KEY = 'sustain360_esg_session_only_v2';
+
+function getStoredToken(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    if (localStorage.getItem(SESSION_ONLY_KEY) === '1') {
+      return sessionStorage.getItem(TOKEN_KEY_SESSION);
+    }
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export interface AuthUserDto {
   id: string;
   fullName: string;
@@ -38,9 +54,11 @@ export function pillarUploadPath(moduleId?: ModuleId): string {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredToken();
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers || {}),
     },
     ...init,
@@ -55,6 +73,17 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
       else if (parsed.message) message = parsed.message;
     } catch {
       // Keep raw text
+    }
+    if (res.status === 401) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem(TOKEN_KEY);
+          sessionStorage.removeItem(TOKEN_KEY_SESSION);
+          localStorage.removeItem(SESSION_ONLY_KEY);
+        }
+      } catch {
+        // Ignore
+      }
     }
     throw new ApiHttpError(res.status, message);
   }
@@ -134,10 +163,14 @@ export const esgApi = {
   },
 
   async uploadFile(file: File, moduleId?: ModuleId): Promise<{ filename: string; url: string }> {
+    const token = getStoredToken();
     const form = new FormData();
     form.append('file', file);
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(`${API_BASE}${pillarUploadPath(moduleId)}`, {
       method: 'POST',
+      headers,
       body: form,
     });
     if (!res.ok) {

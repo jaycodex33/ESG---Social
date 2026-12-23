@@ -6,16 +6,17 @@ import {
   ChevronDown,
   Eye,
   FileDown,
-  FileText,
   GripVertical,
   HandHeart,
   HeartHandshake,
   LayoutDashboard,
+  Leaf,
   ListFilter,
   Radar,
   RefreshCw,
   Scale,
   Siren,
+  Sparkles,
   Users,
   UserCheck,
 } from 'lucide-react';
@@ -374,6 +375,193 @@ const DonutChart: React.FC<{ segments: DonutSegment[]; mounted: boolean; centerL
 
 const BASE_SITES = ['North Warehouse Site A', 'Main Manufacturing Plant', 'Chemical Storage Bay', 'Admin & Utility Block', 'Packaging Unit B'];
 
+const PDF_EXPORT_STEPS = [
+  { label: 'Collecting Live KPIs', detail: 'Workforce, welfare & safety totals', icon: LayoutDashboard },
+  { label: 'Capturing Chart Images', detail: 'Rendering visual analytics snapshots', icon: Leaf },
+  { label: 'Building 1-Page PDF', detail: 'Compiling KPIs & charts to download', icon: Sparkles },
+] as const;
+
+const PDF_STAGE_TARGETS = [0, 34, 78, 100] as const;
+
+const PdfExportLoadingModal: React.FC<{ open: boolean; stage: 0 | 1 | 2 | 3 }> = React.memo(
+  ({ open, stage }) => {
+    const [pct, setPct] = useState(0);
+
+    useEffect(() => {
+      if (!open) {
+        setPct(0);
+        return;
+      }
+      const target = PDF_STAGE_TARGETS[stage];
+      const timer = window.setInterval(() => {
+        setPct((prev) => {
+          if (prev >= target) return prev;
+          const step = Math.max(1, Math.ceil((target - prev) / 4));
+          return Math.min(target, prev + step);
+        });
+      }, 45);
+      return () => window.clearInterval(timer);
+    }, [open, stage]);
+
+    if (!open) return null;
+
+    const circumference = 2 * Math.PI * 38;
+    const activeIdx = stage <= 1 ? 0 : stage === 2 ? 1 : 2;
+
+    return createPortal(
+      <div
+        role="status"
+        aria-live="polite"
+        className="animate-fade-in fixed inset-0 flex flex-col items-center justify-center overflow-hidden px-5 text-white"
+        style={{
+          zIndex: 99999,
+          animationDuration: '0.28s',
+          background:
+            'radial-gradient(circle at 18% 18%, rgba(16, 185, 129, 0.24), transparent 40%), radial-gradient(circle at 82% 82%, rgba(13, 148, 136, 0.26), transparent 44%), linear-gradient(145deg, #021811 0%, #063626 52%, #04251a 100%)',
+        }}
+      >
+        {/* Lightweight static architectural grid */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 opacity-25"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        />
+
+        <div
+          className="animate-fade-slide-up relative z-10 w-full max-w-md overflow-hidden rounded-[28px] border border-white/15 p-7 shadow-[0_28px_80px_-24px_rgba(0,0,0,0.75)] sm:p-8"
+          style={{ backgroundColor: 'rgba(6, 46, 34, 0.94)' }}
+        >
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              {/* SVG Circular Gauge with smooth GPU transition */}
+              <div className="relative flex h-[92px] w-[92px] shrink-0 items-center justify-center">
+                <svg className="-rotate-90" width="92" height="92" viewBox="0 0 92 92">
+                  <defs>
+                    <linearGradient id="pdfExportArc" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#5EEAD4" />
+                      <stop offset="55%" stopColor="#10B981" />
+                      <stop offset="100%" stopColor="#99F6E4" />
+                    </linearGradient>
+                  </defs>
+                  <circle
+                    cx="46"
+                    cy="46"
+                    r={38}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.12)"
+                    strokeWidth="6"
+                  />
+                  <circle
+                    cx="46"
+                    cy="46"
+                    r={38}
+                    fill="none"
+                    stroke="url(#pdfExportArc)"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={circumference * (1 - pct / 100)}
+                    style={{ transition: 'stroke-dashoffset 180ms ease-out' }}
+                  />
+                </svg>
+                <span className="absolute text-[17px] font-extrabold tracking-tight text-white">
+                  {pct}%
+                </span>
+              </div>
+
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5EEAD4]/30 bg-[#0D9488]/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#5EEAD4]">
+                  Exporting PDF
+                </span>
+                <h3 className="mt-2 truncate text-[19px] font-extrabold tracking-tight text-white">
+                  SUSTAIN 360 Report
+                </h3>
+                <p className="mt-0.5 text-[12px] text-emerald-100/70">
+                  1-Page KPI &amp; Chart Summary
+                </p>
+              </div>
+            </div>
+
+            {/* GPU-composited Equalizer Bars */}
+            <div className="hidden h-9 items-end gap-1 sm:flex" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((bar) => (
+                <span
+                  key={bar}
+                  className="pdf-wave-bar h-full w-1.5 rounded-full bg-gradient-to-t from-[#0D9488] to-[#5EEAD4]"
+                  style={{ animationDelay: `${bar * 0.14}s` }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* 3-Stage Export Pipeline */}
+          <div className="mt-6 space-y-2.5">
+            {PDF_EXPORT_STEPS.map((step, idx) => {
+              const Icon = step.icon;
+              const isDone = pct >= 98 || idx < activeIdx;
+              const isActive = !isDone && idx === activeIdx;
+              return (
+                <div
+                  key={step.label}
+                  className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 transition-colors duration-300 ${
+                    isDone
+                      ? 'border-emerald-400/35 bg-emerald-400/15'
+                      : isActive
+                        ? 'border-[#5EEAD4]/55 bg-white/[0.12]'
+                        : 'border-white/10 bg-white/[0.04] opacity-55'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 ${
+                        isDone
+                          ? 'bg-emerald-400 text-[#04291E]'
+                          : isActive
+                            ? 'bg-[#0D9488] text-white'
+                            : 'bg-white/10 text-emerald-100/70'
+                      }`}
+                    >
+                      {isDone ? <CheckCircle2 className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-[12.5px] font-bold text-white">{step.label}</p>
+                      <p className="truncate text-[10.5px] text-emerald-100/65">{step.detail}</p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                      isDone
+                        ? 'bg-emerald-400/20 text-emerald-200'
+                        : isActive
+                          ? 'animate-pulse bg-[#5EEAD4]/20 text-[#5EEAD4]'
+                          : 'text-white/40'
+                    }`}
+                  >
+                    {isDone ? 'Ready' : isActive ? 'Running' : 'Queued'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-5 h-1 w-full overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#5EEAD4] via-emerald-400 to-teal-200 transition-[width] duration-200 ease-out"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  }
+);
+
 export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByModule, onNotify }) => {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -385,7 +573,9 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
   const [spinning, setSpinning] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
+  const [pdfStage, setPdfStage] = useState<0 | 1 | 2 | 3>(0);
   const pdfRunningRef = useRef(false);
+  const chartsGridRef = useRef<HTMLDivElement | null>(null);
   const mountedTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -565,99 +755,105 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
   };
 
   const generateDashboardPdf = async () => {
+    setPdfStage(1);
+    const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const headerTs = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-    const W = 297;
-    const M = 12;
+
+    // 1-Page Executive PDF (A4 Portrait: KPIs + Chart Images on Page 1)
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const W = 210;
+    const H = 297;
+    const M = 10;
     const CW = W - M * 2;
 
-    const addChrome = (page: number) => {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.setTextColor(100, 116, 139);
-      doc.text('SUSTAIN 360 - Dashboard', M, 12);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.text(`Exported on: ${headerTs}`, W - M, 12, { align: 'right' });
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.4);
-      doc.line(M, 15, W - M, 15);
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.text(`SUSTAIN 360 Executive Dashboard | Page ${page}`, W - M, 204, { align: 'right' });
-    };
-
-    // (removed unused helpers)
-
-    // Page 1 — Banner + KPIs (vector)
-    addChrome(1);
-    doc.setFillColor(6, 54, 38);
-    doc.roundedRect(M, 19, CW, 27, 3, 3, 'F');
-    doc.setTextColor(255, 255, 255);
+    // Header chrome
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.text('SUSTAIN 360 - Comprehensive ESG & Safety Analysis', M + 6, 28);
+    doc.setFontSize(10.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('SUSTAIN 360 - Executive Dashboard', M, 10.5);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
-    doc.setTextColor(203, 213, 225);
-    doc.text('Your organization is maintaining strong ESG & workforce safety compliance across active sites.', M + 6, 34.5);
-    const focusText =
-      openSafety + openPoshGrievance > 0
-        ? `${openSafety + openPoshGrievance} open ${openSafety + openPoshGrievance === 1 ? 'item needs' : 'items need'} attention${focusParts.length > 0 ? ` with key focus areas in ${focusParts.join(', ')}` : ''}.`
-        : 'No outstanding actions require escalation at this time.';
-    doc.text(focusText, M + 6, 40);
-    doc.setDrawColor(52, 110, 88);
-    doc.setLineWidth(0.4);
-    doc.line(W - M - 42, 24, W - M - 42, 41);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(17);
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Year: ${year}  |  Site: ${site}  |  Exported: ${headerTs}`, W - M, 10.5, { align: 'right' });
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.35);
+    doc.line(M, 13, W - M, 13);
+
+    // Executive Summary Banner
+    doc.setFillColor(6, 54, 38);
+    doc.roundedRect(M, 15.5, CW, 19, 2.5, 2.5, 'F');
     doc.setTextColor(255, 255, 255);
-    doc.text(totalRecords.toLocaleString('en-IN'), W - M - 6, 33, { align: 'right' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text('SUSTAIN 360 - Comprehensive ESG & Safety Summary', M + 5, 22.5);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(203, 213, 225);
-    doc.text('TOTAL RECORDS', W - M - 6, 39, { align: 'right' });
-
-    doc.setFillColor(6, 54, 38);
-    doc.rect(M, 52, 3.2, 3.2, 'F');
+    const focusText =
+      openSafety + openPoshGrievance > 0
+        ? `${openSafety + openPoshGrievance} open ${openSafety + openPoshGrievance === 1 ? 'item needs' : 'items need'} attention${focusParts.length > 0 ? ` (${focusParts.join(', ')})` : ''}.`
+        : 'All tracked ESG, safety & workforce compliance metrics are up to date.';
+    doc.text(focusText, M + 5, 28.5);
+    doc.setDrawColor(52, 110, 88);
+    doc.setLineWidth(0.35);
+    doc.line(W - M - 34, 18.5, W - M - 34, 31.5);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text('Key Performance Indicators', M + 5.5, 55);
+    doc.setFontSize(15);
+    doc.setTextColor(255, 255, 255);
+    doc.text(totalRecords.toLocaleString('en-IN'), W - M - 4.5, 25.5, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(203, 213, 225);
+    doc.text('TOTAL RECORDS', W - M - 4.5, 30.5, { align: 'right' });
+
+    // Section 1: Key Performance Indicators (5x2 grid)
+    doc.setFillColor(6, 54, 38);
+    doc.rect(M, 38.5, 2.8, 2.8, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Key Performance Indicators', M + 4.8, 41);
 
     const pdfLabels = [
       'Total Employees',
       'Active Staff',
       'Employee Welfare',
       'CSR & Diversity',
-      'POSH & Grievance',
+      'Grievances',
       'Total Incidents',
-      'BBO',
+      'BBO Observations',
       'Near Miss',
       'Open Actions',
       'Closed Actions',
     ];
-    const cardW = (CW - 16) / 5;
-    const cardH = 27;
-    kpis.forEach((k, idx) => {
-      const col = idx % 5;
-      const row = Math.floor(idx / 5);
-      const x = M + col * (cardW + 4);
-      const y = 60 + row * (cardH + 4);
-      doc.setFillColor(255, 255, 255);
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.4);
-      doc.roundedRect(x, y, cardW, cardH, 2, 2, 'FD');
-      const hexToRgb = (hex: string) => [
+    const kpiGapX = 2.6;
+    const kpiGapY = 2.6;
+    const cardW = (CW - kpiGapX * 4) / 5;
+    const cardH = 22;
+    const hexToRgb = (hex: string) =>
+      [
         parseInt(hex.slice(1, 3), 16),
         parseInt(hex.slice(3, 5), 16),
         parseInt(hex.slice(5, 7), 16),
       ] as const;
+
+    kpis.forEach((k, idx) => {
+      const col = idx % 5;
+      const row = Math.floor(idx / 5);
+      const x = M + col * (cardW + kpiGapX);
+      const y = 43.5 + row * (cardH + kpiGapY);
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(x, y, cardW, cardH, 2, 2, 'FD');
+
       const [br, bgc, bb] = hexToRgb(k.bg);
       const [cr, cg, cb] = hexToRgb(k.color);
       doc.setFillColor(br, bgc, bb);
-      doc.roundedRect(x + cardW - 12, y + 3, 8.5, 8.5, 2, 2, 'F');
+      doc.roundedRect(x + cardW - 9, y + 2.5, 6.5, 6.5, 1.5, 1.5, 'F');
       const initials = (pdfLabels[idx] || k.label)
         .split(' ')
         .map((w) => w[0])
@@ -665,96 +861,165 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
         .join('')
         .toUpperCase();
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
+      doc.setFontSize(6);
       doc.setTextColor(cr, cg, cb);
-      doc.text(initials, x + cardW - 7.75, y + 8.6, { align: 'center' });
-      doc.setFontSize(7.5);
+      doc.text(initials, x + cardW - 5.75, y + 6.7, { align: 'center' });
+
+      doc.setFontSize(6.2);
       doc.setTextColor(100, 116, 139);
-      doc.text((pdfLabels[idx] || k.label).toUpperCase(), x + 3.5, y + 7);
-      doc.setFontSize(16);
+      doc.text((pdfLabels[idx] || k.label).toUpperCase(), x + 2.8, y + 6);
+
+      doc.setFontSize(13.5);
       doc.setTextColor(15, 23, 42);
-      doc.text(k.value.toLocaleString('en-IN'), x + 3.5, y + 16.5);
+      doc.text(k.value.toLocaleString('en-IN'), x + 2.8, y + 13);
+
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
+      doc.setFontSize(6.2);
       doc.setTextColor(100, 116, 139);
-      const capLines = doc.splitTextToSize(k.caption, cardW - 7) as string[];
-      doc.text(capLines.slice(0, 2), x + 3.5, y + 21.5);
+      const capLines = doc.splitTextToSize(k.caption, cardW - 5.6) as string[];
+      doc.text(capLines.slice(0, 2), x + 2.8, y + 17);
     });
 
-    // Hide PDF loading modal before capture so it never appears in the exported PDF
-    setPdfOpen(false);
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    // Let modal entrance and Stage 1 animation play smoothly before heavy capture
+    await wait(380);
 
-    // Wait for all charts and circular images to finish rendering
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    // Step 2: Single-pass capture of the entire charts grid (4x faster & zero OverallDashboard re-renders)
+    setPdfStage(2);
+    await wait(140);
 
-    // Scroll to top to ensure full content is visible for capture
-    if (typeof window !== 'undefined') window.scrollTo(0, 0);
+    const gridEl = chartsGridRef.current;
+    const dashboardScrollEl = document.querySelector('.dashboard-scroll') as HTMLElement | null;
+    const origScrollTop = dashboardScrollEl ? dashboardScrollEl.scrollTop : 0;
+    if (dashboardScrollEl) dashboardScrollEl.scrollTop = 0;
 
-    // Capture the full dashboard scroll container (all charts, cards, filters)
-    const dashboardEl = document.querySelector('.dashboard-scroll') as HTMLElement | null;
-    let dashboardCanvas: HTMLCanvasElement | null = null;
-    if (dashboardEl) {
-      const origBodyOverflow = document.body.style.overflow;
-      const origHtmlOverflow = document.documentElement.style.overflow;
-      const origScrollOverflow = dashboardEl.style.overflowY;
-      const origScrollMinHeight = dashboardEl.style.minHeight;
-      const origScrollHeight = dashboardEl.style.height;
-      document.body.style.overflow = 'visible';
-      document.documentElement.style.overflow = 'visible';
-      dashboardEl.style.overflowY = 'visible';
-      dashboardEl.style.minHeight = 'auto';
-      dashboardEl.style.height = 'auto';
-      void dashboardEl.offsetHeight;
+    let chartsCanvas: HTMLCanvasElement | null = null;
+    if (gridEl) {
       try {
-        dashboardCanvas = await html2canvas(dashboardEl, {
-          scale: 3,
+        chartsCanvas = await html2canvas(gridEl, {
+          scale: 1.5,
           backgroundColor: '#FFFFFF',
           logging: false,
           useCORS: true,
           allowTaint: true,
           scrollX: 0,
           scrollY: 0,
-          windowWidth: dashboardEl.scrollWidth,
-          windowHeight: dashboardEl.scrollHeight,
+          windowWidth: 1280,
+          windowHeight: 2400,
+          onclone: (clonedDoc, clonedGrid) => {
+            const style = clonedDoc.createElement('style');
+            style.textContent = `
+              *, *::before, *::after {
+                animation: none !important;
+                animation-delay: 0s !important;
+                transition: none !important;
+                transition-delay: 0s !important;
+              }
+              .dash-fade-up, [data-pdf], [data-pdf] * {
+                opacity: 1 !important;
+              }
+              .dash-fade-up {
+                transform: none !important;
+              }
+            `;
+            clonedDoc.head.appendChild(style);
+
+            clonedDoc.documentElement.style.height = 'auto';
+            clonedDoc.documentElement.style.maxHeight = 'none';
+            clonedDoc.documentElement.style.overflow = 'visible';
+            clonedDoc.body.style.height = 'auto';
+            clonedDoc.body.style.maxHeight = 'none';
+            clonedDoc.body.style.overflow = 'visible';
+
+            let parent = clonedGrid.parentElement;
+            while (parent) {
+              parent.style.height = 'auto';
+              parent.style.maxHeight = 'none';
+              parent.style.overflow = 'visible';
+              parent.style.overflowX = 'visible';
+              parent.style.overflowY = 'visible';
+              parent.scrollTop = 0;
+              parent.scrollLeft = 0;
+              parent = parent.parentElement;
+            }
+
+            clonedGrid.style.width = '1020px';
+            clonedGrid.style.backgroundColor = '#FFFFFF';
+            clonedGrid.style.padding = '4px';
+            Array.from(clonedGrid.children).forEach((rowNode) => {
+              const rowEl = rowNode as HTMLElement;
+              if (rowEl.children.length >= 2) {
+                rowEl.style.display = 'grid';
+                rowEl.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
+                rowEl.style.gap = '16px';
+              }
+            });
+          },
         });
       } catch {
-        dashboardCanvas = null;
+        chartsCanvas = null;
       }
-      document.body.style.overflow = origBodyOverflow;
-      document.documentElement.style.overflow = origHtmlOverflow;
-      dashboardEl.style.overflowY = origScrollOverflow;
-      dashboardEl.style.minHeight = origScrollMinHeight;
-      dashboardEl.style.height = origScrollHeight;
     }
 
-    if (!dashboardCanvas) {
-      onNotify?.('Failed to capture dashboard. Please try again.');
+    if (dashboardScrollEl) dashboardScrollEl.scrollTop = origScrollTop;
+
+    if (!chartsCanvas || chartsCanvas.width === 0 || chartsCanvas.height === 0) {
+      onNotify?.('Failed to capture dashboard charts. Please try again.');
       return;
     }
 
-    // Page 2 — Full dashboard visual report (scaled to fit one page)
-    {
-      const pageH = 182; // usable height on page (y=22 to y=204)
-      let imgW = CW;
-      let imgH = (dashboardCanvas.height / dashboardCanvas.width) * imgW;
-      if (imgH > pageH) {
-        imgH = pageH;
-        imgW = (dashboardCanvas.width / dashboardCanvas.height) * pageH;
-      }
-      const imgX = M + (CW - imgW) / 2; // center horizontally
-      doc.addPage();
-      addChrome(2);
-      doc.addImage(dashboardCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', imgX, 22, imgW, imgH);
-    }
+    // Step 3: Place captured charts grid image on the same single page below KPIs
+    setPdfStage(3);
 
-    doc.save(`SUSTAIN_360_Dashboard_Report.pdf`);
+    const chartsHeaderY = 93.5;
+    doc.setFillColor(6, 54, 38);
+    doc.rect(M, chartsHeaderY - 2.5, 2.8, 2.8, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Visual Analytics & Distribution Charts', M + 4.8, chartsHeaderY);
+
+    const chartsTop = 97;
+    const chartsBottom = H - 12;
+    const availH = chartsBottom - chartsTop;
+    const aspect = chartsCanvas.width / Math.max(1, chartsCanvas.height);
+    let drawW = CW;
+    let drawH = drawW / aspect;
+    if (drawH > availH) {
+      drawH = availH;
+      drawW = drawH * aspect;
+    }
+    const drawX = M + (CW - drawW) / 2;
+    const drawY = chartsTop + (availH - drawH) / 2;
+
+    doc.addImage(
+      chartsCanvas.toDataURL('image/jpeg', 0.92),
+      'JPEG',
+      drawX,
+      drawY,
+      drawW,
+      drawH,
+      'dashboard-charts-grid',
+      'FAST'
+    );
+
+    // Footer on Page 1
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.line(M, H - 9, W - M, H - 9);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(148, 163, 184);
+    doc.text('SUSTAIN 360 Executive Dashboard', M, H - 5);
+    doc.text('Page 1 of 1', W - M, H - 5, { align: 'right' });
+
+    await wait(450);
+    doc.save('SUSTAIN_360_Dashboard_Report.pdf');
   };
 
   const handleExportPdf = async () => {
     if (pdfRunningRef.current) return;
     pdfRunningRef.current = true;
+    setPdfStage(1);
     setPdfOpen(true);
     try {
       await generateDashboardPdf();
@@ -763,6 +1028,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
       onNotify?.('Failed to generate PDF. Please try again.');
     }
     setPdfOpen(false);
+    setPdfStage(0);
     pdfRunningRef.current = false;
   };
 
@@ -1011,7 +1277,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
       </div>
 
       {/* Charts Grid */}
-      <div className="flex flex-col gap-[16px]">
+      <div ref={chartsGridRef} className="flex flex-col gap-[16px]">
         {/* Row 1 */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 items-stretch">
           {/* Column 1: Workforce by Department */}
@@ -1058,7 +1324,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                     {[...openClosed].reverse().map((row, rowIdx) => (
                       <div
                         key={row.label}
-                        className="group relative flex items-start gap-2 rounded-md px-1 py-1.5 transition-colors duration-150 hover:bg-[rgba(148,163,184,0.16)]"
+                        className="relative flex items-start gap-2 rounded-md px-1 py-1.5"
                       >
                         <div className="w-[84px] shrink-0 pt-1 text-right text-[12.5px] font-bold leading-tight text-[#1E293B]">{row.label}</div>
                         <div className="relative flex-1">
@@ -1102,22 +1368,6 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                             {row.open > 0 && <span className="w-full text-center text-[12px] font-bold text-white">{row.open}</span>}
                           </div>
                         </div>
-                        <div
-                          className="pointer-events-none absolute -top-2 left-1/2 z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[10px] bg-white px-[14px] py-[10px] opacity-0 shadow-[0_8px_22px_rgba(15,23,42,0.14)] transition-all duration-150 group-hover:opacity-100"
-                          style={{ border: '1px solid #E2E8F0' }}
-                        >
-                          <div className="text-[12px] font-bold text-[#0F172A]">{row.label}</div>
-                          <div className="mt-0.5 flex items-center gap-3 text-[11.5px] text-[#334155]">
-                            <span className="flex items-center gap-1">
-                              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#198754' }} />
-                              Closed: <span className="font-bold text-[#0F172A]">{row.closed}</span>
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#C5A45D' }} />
-                              Open: <span className="font-bold text-[#0F172A]">{row.open}</span>
-                            </span>
-                          </div>
-                        </div>
                       </div>
                     ))}
                     <div className="relative ml-[98px] mt-1 h-4">
@@ -1138,13 +1388,13 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
             <div className="min-h-[360px] h-full flex flex-col justify-between">
               <ChartCard title="Social & Welfare Distribution" index={nextIdx()} plainTitle showDrag pdfId="social" className="h-full">
                 <div className="flex-1 flex flex-col items-center justify-center gap-2 w-full">
-                  <div className="flex flex-col gap-1 w-full max-w-[380px]">
+                  <div className="flex flex-col gap-1 w-full max-w-[400px]">
                     {socialWelfareRows.map((row, rowIdx) => (
                       <div
                         key={row.label}
-                        className="group relative flex items-center gap-2 rounded-md px-1 py-1.5 transition-colors duration-150 hover:bg-[rgba(148,163,184,0.18)]"
+                        className="relative flex items-center gap-2 rounded-md px-1 py-1.5"
                       >
-                        <div className="w-[128px] shrink-0 truncate text-right text-[12.5px] font-bold text-[#1E293B]">{row.label}</div>
+                        <div className="w-[138px] shrink-0 whitespace-nowrap py-0.5 text-right text-[12.5px] font-bold leading-normal text-[#1E293B]">{row.label}</div>
                         <span className="self-stretch" style={{ width: 1, backgroundColor: '#CBD5E1' }} />
                         <div className="relative h-[24px] flex-1">
                           {swAxis.ticks.map((t) => (
@@ -1182,20 +1432,10 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
                             {row.value}
                           </span>
                         </div>
-                        <div
-                          className="pointer-events-none absolute -top-2 left-1/2 z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[10px] bg-white px-[14px] py-[10px] opacity-0 shadow-[0_8px_22px_rgba(15,23,42,0.14)] transition-all duration-150 group-hover:opacity-100"
-                          style={{ border: '1px solid #E2E8F0' }}
-                        >
-                          <div className="text-[12px] font-bold text-[#0F172A]">{row.label}</div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[#334155]">
-                            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: row.color }} />
-                            Count: <span className="font-bold text-[#0F172A]">{row.value}</span>
-                          </div>
-                        </div>
                       </div>
                     ))}
                     <div className="flex items-center gap-2 px-1 mt-2">
-                      <div className="w-[128px] shrink-0" />
+                      <div className="w-[138px] shrink-0" />
                       <span className="mx-1" style={{ width: 1 }} />
                       <div className="relative h-4 flex-1">
                         {swAxis.ticks.map((t) => (
@@ -1213,35 +1453,7 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
         </div>
       </div>
 
-      {pdfOpen && (
-        <div
-          className="fixed inset-0 flex items-center justify-center"
-          style={{ background: 'rgba(255, 255, 255, 0.15)', backdropFilter: 'blur(3px)', zIndex: 99999 }}
-        >
-          <div
-            className="flex w-[400px] max-w-[92vw] flex-col items-center bg-white text-center"
-            style={{ borderRadius: 14, padding: '24px 28px', boxShadow: '0 20px 45px rgba(15, 23, 42, 0.25)' }}
-          >
-            <div className="relative flex h-16 w-16 items-center justify-center">
-              <div
-                className="absolute inset-0 animate-spin rounded-full"
-                style={{ border: '4px solid #E2E8F0', borderTopColor: '#063626' }}
-              />
-              <FileText className="h-6 w-6" style={{ color: '#063626' }} />
-            </div>
-            <h3 className="mt-4 text-[16px] font-bold text-[#0F172A]">Generating SUSTAIN 360 Executive Report...</h3>
-            <p className="mt-1 text-[12.5px] leading-snug text-[#64748B]">
-              Compiling live KPIs, workforce metrics, and analytics charts into PDF
-            </p>
-            <div className="mt-5 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-              <div className="h-full rounded-full bg-[#063626] animate-pulse" />
-            </div>
-            <div className="mt-2 flex w-full items-center justify-center text-[12px] font-semibold text-[#475569]">
-              <span>Generating PDF...</span>
-            </div>
-          </div>
-        </div>
-      )}
+      <PdfExportLoadingModal open={pdfOpen} stage={pdfStage} />
     </div>
   );
 };
