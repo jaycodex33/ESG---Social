@@ -10,7 +10,6 @@ import {
   QrCode,
   RefreshCw,
   Save,
-  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -147,8 +146,6 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
     [records]
   );
 
-  const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
   const [activeKpi, setActiveKpi] = useState(0);
   const [page, setPage] = useState(1);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -239,11 +236,11 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
     { label: 'In Progress', value: stats.inProgress, icon: RefreshCw, bg: '#DBEAFE', color: '#1D4ED8' },
     { label: 'Resolved / Closed', value: stats.resolved, icon: CheckCircle2, bg: '#DCFCE7', color: '#15803D' },
   ];
-  const kpiFilters = ['', 'Open', 'In Progress', 'Resolved / Closed'];
+
 
   useEffect(() => {
     setPage(1);
-  }, [query, statusFilter]);
+  }, [grievances]);
 
   useEffect(() => {
     if (!isFormOpen) return;
@@ -524,38 +521,8 @@ export const GrievanceManagementPage: React.FC<GrievanceManagementPageProps> = (
           activeIndex={activeKpi}
           onSelect={(idx) => {
             setActiveKpi(idx);
-            setStatusFilter(kpiFilters[idx] || 'All');
           }}
         />
-
-        <section className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search ID, employee, department or category..."
-              className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-white pl-9 pr-3 text-[13px] text-slate-900 placeholder-slate-400 outline-none transition focus:border-[#063626] focus:ring-2 focus:ring-[#063626]/15"
-            />
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(event) => {
-              const value = event.target.value;
-              setStatusFilter(value);
-              setActiveKpi(Math.max(0, kpiFilters.indexOf(value)));
-            }}
-            className="h-10 rounded-lg border border-[#CBD5E1] bg-white px-3 text-[13px] font-semibold text-slate-700 outline-none transition focus:border-[#063626]"
-          >
-            <option value="All">All Statuses</option>
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
-        </section>
 
         <section className="records-table w-full overflow-hidden">
           <div className="overflow-x-auto">

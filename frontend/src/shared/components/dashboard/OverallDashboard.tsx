@@ -385,7 +385,6 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
   const [spinning, setSpinning] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
-  const [pdfProgress, setPdfProgress] = useState(0);
   const pdfRunningRef = useRef(false);
   const mountedTimer = useRef<number | null>(null);
 
@@ -532,10 +531,10 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
     const total = male + female + others;
     return total > 0
       ? [
-          { label: 'Male', value: male, color: '#0B3D2E' },
-          { label: 'Female', value: female, color: '#76A890' },
-          { label: 'Others', value: others, color: '#A8CDB8' },
-        ].filter((s) => s.value > 0)
+        { label: 'Male', value: male, color: '#0B3D2E' },
+        { label: 'Female', value: female, color: '#76A890' },
+        { label: 'Others', value: others, color: '#A8CDB8' },
+      ].filter((s) => s.value > 0)
       : [];
   }, [employees]);
 
@@ -568,7 +567,6 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
   const generateDashboardPdf = async () => {
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
-    const fileStamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
     const headerTs = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const W = 297;
@@ -588,34 +586,10 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
       doc.line(M, 15, W - M, 15);
       doc.setFontSize(8);
       doc.setTextColor(148, 163, 184);
-      doc.text(`SUSTAIN 360 Executive Dashboard | ${page}/4`, W - M, 204, { align: 'right' });
+      doc.text(`SUSTAIN 360 Executive Dashboard | Page ${page}`, W - M, 204, { align: 'right' });
     };
 
-    const capture = async (id: string) => {
-      const el = document.querySelector(`[data-pdf="${id}"]`) as HTMLElement | null;
-      if (!el) return null;
-      try {
-        return await html2canvas(el, { scale: 2, backgroundColor: '#FFFFFF', logging: false });
-      } catch {
-        return null;
-      }
-    };
-
-    const addCardImage = (canvas: HTMLCanvasElement | null, x: number, y: number, maxW: number, maxH: number) => {
-      if (!canvas) return;
-      let w = maxW;
-      let h = (canvas.height / canvas.width) * w;
-      if (h > maxH) {
-        h = maxH;
-        w = (canvas.width / canvas.height) * h;
-      }
-      const px = x + (maxW - w) / 2;
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.4);
-      doc.setFillColor(255, 255, 255);
-      doc.roundedRect(px, y, w, h, 3, 3, 'FD');
-      doc.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', px, y, w, h);
-    };
+    // (removed unused helpers)
 
     // Page 1 — Banner + KPIs (vector)
     addChrome(1);
@@ -707,59 +681,81 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
       doc.text(capLines.slice(0, 2), x + 3.5, y + 21.5);
     });
 
-    const [cWorkforce, cOpenClosed, cSocial, cBbo, cSeverity, cNearMiss, cMonthly, cInjury, cCompliance] = await Promise.all([
-      capture('workforce'),
-      capture('openclosed'),
-      capture('social'),
-      capture('bbo'),
-      capture('severity'),
-      capture('nearmiss'),
-      capture('monthly'),
-      capture('injury'),
-      capture('compliance'),
-    ]);
+    // Hide PDF loading modal before capture so it never appears in the exported PDF
+    setPdfOpen(false);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
 
-    // Page 2 — Workforce & Status (3-card row)
-    doc.addPage();
-    addChrome(2);
-    const colW = (CW - 8) / 3;
-    addCardImage(cWorkforce, M, 22, colW, 165);
-    addCardImage(cOpenClosed, M + colW + 4, 22, colW, 165);
-    addCardImage(cSocial, M + (colW + 4) * 2, 22, colW, 165);
+    // Wait for all charts and circular images to finish rendering
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
 
-    // Page 3 — Safety breakdown + monthly trends
-    doc.addPage();
-    addChrome(3);
-    addCardImage(cBbo, M, 22, colW, 84);
-    addCardImage(cSeverity, M + colW + 4, 22, colW, 84);
-    addCardImage(cNearMiss, M + (colW + 4) * 2, 22, colW, 84);
-    addCardImage(cMonthly, M, 110, CW, 86);
+    // Scroll to top to ensure full content is visible for capture
+    if (typeof window !== 'undefined') window.scrollTo(0, 0);
 
-    // Page 4 — Injury analysis & overall compliance
-    doc.addPage();
-    addChrome(4);
-    addCardImage(cInjury, M, 22, 160, 170);
-    addCardImage(cCompliance, M + 164, 22, CW - 164, 170);
+    // Capture the full dashboard scroll container (all charts, cards, filters)
+    const dashboardEl = document.querySelector('.dashboard-scroll') as HTMLElement | null;
+    let dashboardCanvas: HTMLCanvasElement | null = null;
+    if (dashboardEl) {
+      const origBodyOverflow = document.body.style.overflow;
+      const origHtmlOverflow = document.documentElement.style.overflow;
+      const origScrollOverflow = dashboardEl.style.overflowY;
+      const origScrollMinHeight = dashboardEl.style.minHeight;
+      const origScrollHeight = dashboardEl.style.height;
+      document.body.style.overflow = 'visible';
+      document.documentElement.style.overflow = 'visible';
+      dashboardEl.style.overflowY = 'visible';
+      dashboardEl.style.minHeight = 'auto';
+      dashboardEl.style.height = 'auto';
+      void dashboardEl.offsetHeight;
+      try {
+        dashboardCanvas = await html2canvas(dashboardEl, {
+          scale: 3,
+          backgroundColor: '#FFFFFF',
+          logging: false,
+          useCORS: true,
+          allowTaint: true,
+          scrollX: 0,
+          scrollY: 0,
+          windowWidth: dashboardEl.scrollWidth,
+          windowHeight: dashboardEl.scrollHeight,
+        });
+      } catch {
+        dashboardCanvas = null;
+      }
+      document.body.style.overflow = origBodyOverflow;
+      document.documentElement.style.overflow = origHtmlOverflow;
+      dashboardEl.style.overflowY = origScrollOverflow;
+      dashboardEl.style.minHeight = origScrollMinHeight;
+      dashboardEl.style.height = origScrollHeight;
+    }
 
-    doc.save(`SUSTAIN_360_Dashboard_${fileStamp}.pdf`);
+    if (!dashboardCanvas) {
+      onNotify?.('Failed to capture dashboard. Please try again.');
+      return;
+    }
+
+    // Page 2 — Full dashboard visual report (scaled to fit one page)
+    {
+      const pageH = 182; // usable height on page (y=22 to y=204)
+      let imgW = CW;
+      let imgH = (dashboardCanvas.height / dashboardCanvas.width) * imgW;
+      if (imgH > pageH) {
+        imgH = pageH;
+        imgW = (dashboardCanvas.width / dashboardCanvas.height) * pageH;
+      }
+      const imgX = M + (CW - imgW) / 2; // center horizontally
+      doc.addPage();
+      addChrome(2);
+      doc.addImage(dashboardCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', imgX, 22, imgW, imgH);
+    }
+
+    doc.save(`SUSTAIN_360_Dashboard_Report.pdf`);
   };
 
   const handleExportPdf = async () => {
     if (pdfRunningRef.current) return;
     pdfRunningRef.current = true;
     setPdfOpen(true);
-    setPdfProgress(0);
-    const t0 = performance.now();
-    await new Promise<void>((resolve) => {
-      const iv = window.setInterval(() => {
-        const p = Math.min(100, ((performance.now() - t0) / 5000) * 100);
-        setPdfProgress(p);
-        if (p >= 100) {
-          window.clearInterval(iv);
-          resolve();
-        }
-      }, 50);
-    });
     try {
       await generateDashboardPdf();
       onNotify?.('Dashboard PDF downloaded successfully!');
@@ -855,362 +851,367 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
           type="button"
           onClick={() => void handleExportPdf()}
           title="Download Social ESG PDF report"
-          className="ml-auto flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white px-[14px] text-[13px] font-semibold shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md active:scale-95 w-full sm:w-auto"
+          disabled={pdfOpen}
+          className="ml-auto flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white px-[14px] text-[13px] font-semibold shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md active:scale-95 w-full sm:w-auto disabled:opacity-60 disabled:cursor-wait"
           style={{ color: GREEN }}
         >
-          <FileDown className="h-3.5 w-3.5 shrink-0" />
-          <span>Export PDF</span>
+          {pdfOpen ? (
+            <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />
+          ) : (
+            <FileDown className="h-3.5 w-3.5 shrink-0" />
+          )}
+          <span>{pdfOpen ? 'Generating…' : 'Export PDF'}</span>
         </button>
       </div>
 
-        {/* Filters Bar */}
-        <div
-          className="relative z-40 dash-fade-up flex flex-col items-stretch gap-3 lg:flex-row lg:items-center"
-          style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid #E2E8F0',
-            borderRadius: 12,
-            padding: '10px 16px',
-            boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
-          }}
-        >
-          <div className="flex shrink-0 items-center gap-2 lg:gap-2.5">
-            <ListFilter className="h-4 w-4 text-[#0F172A]" />
-            <span className="text-[13px] font-bold uppercase tracking-wide text-[#0F172A]">Filters</span>
-            <span className="ml-1 hidden lg:block" style={{ width: 1, height: 24, backgroundColor: '#E2E8F0' }} />
-          </div>
-          <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className={boxCls}>
-              <span className={notchCls}>Date Range</span>
-              <button
-                type="button"
-                onClick={() => setDateOpen((p) => !p)}
-                className="flex h-full w-full items-center gap-2 rounded-[10px] pl-3 pr-2.5 text-left transition hover:bg-slate-50"
-              >
-                <CalendarIcon className="h-4 w-4 shrink-0 text-[#94A3B8]" />
-                <span className="flex-1 truncate text-[14px] text-[#64748B]">
-                  {startDate || endDate ? `${startDate || 'Start'} → ${endDate || 'End'}` : 'Start Date → End Date'}
-                </span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-[#94A3B8]" />
-              </button>
-              {dateOpen && (
-                <div
-                  className="absolute left-0 top-[calc(100%+6px)] z-[100] w-full sm:w-64 rounded-[10px] bg-white p-3"
-                  style={{ border: '1px solid #E2E8F0', boxShadow: '0 10px 25px rgba(0,0,0,0.12)' }}
-                >
-                  <label className="mb-1 block text-[13px] font-bold uppercase text-slate-500">Start Date</label>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="mb-2 h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#3B82F6]"
-                  />
-                  <label className="mb-1 block text-[13px] font-bold uppercase text-slate-500">End Date</label>
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#3B82F6]"
-                  />
-                </div>
-              )}
-            </div>
-            <div className={boxCls}>
-              <span className={notchCls}>Year</span>
-              <AnimatedSelect
-                value={year}
-                onChange={setYear}
-                options={yearOptions}
-                className="flex h-full w-full items-center rounded-[10px] bg-transparent pl-3 pr-8 text-sm font-medium text-[#0F172A]"
-              />
-            </div>
-            <div className={boxCls}>
-              <span className={notchCls}>Site</span>
-              <AnimatedSelect
-                value={site}
-                onChange={setSite}
-                options={sites}
-                className="flex h-full w-full items-center rounded-[10px] bg-transparent pl-3 pr-8 text-sm font-medium text-[#0F172A]"
-              />
-            </div>
-            <div className={boxCls}>
-              <span className={notchCls}>Charts</span>
-              <AnimatedSelect
-                value={chartFilter}
-                onChange={setChartFilter}
-                options={chartOptions}
-                className="flex h-full w-full items-center rounded-[10px] bg-transparent pl-3 pr-8 text-sm font-medium"
-                textStyle={{ color: chartFilter === 'All Charts' ? '#94A3B8' : '#0F172A' }}
-              />
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            title="Refresh charts"
-            className="flex shrink-0 items-center justify-center self-stretch rounded-[10px] border border-[#CBD5E1] bg-white text-slate-700 transition hover:bg-slate-50 active:scale-95 lg:self-auto"
-            style={{ width: 40, height: 40 }}
-          >
-            <RefreshCw className={`h-4 w-4 ${spinning ? 'refresh-spin' : ''}`} />
-          </button>
-          <button
-            type="button"
-            onClick={resetFilters}
-            title="Reset Filters"
-            className="flex shrink-0 items-center justify-center self-stretch rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-[12px] font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95 lg:self-auto"
-            style={{ height: 40 }}
-          >
-            Reset
-          </button>
+      {/* Filters Bar */}
+      <div
+        className="relative z-40 dash-fade-up flex flex-col items-stretch gap-3 lg:flex-row lg:items-center"
+        style={{
+          backgroundColor: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          borderRadius: 12,
+          padding: '10px 16px',
+          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+        }}
+      >
+        <div className="flex shrink-0 items-center gap-2 lg:gap-2.5">
+          <ListFilter className="h-4 w-4 text-[#0F172A]" />
+          <span className="text-[13px] font-bold uppercase tracking-wide text-[#0F172A]">Filters</span>
+          <span className="ml-1 hidden lg:block" style={{ width: 1, height: 24, backgroundColor: '#E2E8F0' }} />
         </div>
-
-        {/* KPI Cards Grid */}
-        <div className="relative z-10 grid grid-cols-1 gap-[14px] sm:grid-cols-2 lg:grid-cols-5">
-          {kpis.map((k, idx) => {
-            const Icon = k.icon;
-            return (
+        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={boxCls}>
+            <span className={notchCls}>Date Range</span>
+            <button
+              type="button"
+              onClick={() => setDateOpen((p) => !p)}
+              className="flex h-full w-full items-center gap-2 rounded-[10px] pl-3 pr-2.5 text-left transition hover:bg-slate-50"
+            >
+              <CalendarIcon className="h-4 w-4 shrink-0 text-[#94A3B8]" />
+              <span className="flex-1 truncate text-[14px] text-[#64748B]">
+                {startDate || endDate ? `${startDate || 'Start'} → ${endDate || 'End'}` : 'Start Date → End Date'}
+              </span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-[#94A3B8]" />
+            </button>
+            {dateOpen && (
               <div
-                key={k.label}
-                className="dash-fade-up flex items-center border border-[#E2E8F0] bg-white transition-all duration-200 hover:border-[#063626]/40 hover:bg-[#F8FAFC]"
+                className="absolute left-0 top-[calc(100%+6px)] z-[100] w-full sm:w-64 rounded-[10px] bg-white p-3"
+                style={{ border: '1px solid #E2E8F0', boxShadow: '0 10px 25px rgba(0,0,0,0.12)' }}
+              >
+                <label className="mb-1 block text-[13px] font-bold uppercase text-slate-500">Start Date</label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="mb-2 h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#3B82F6]"
+                />
+                <label className="mb-1 block text-[13px] font-bold uppercase text-slate-500">End Date</label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#3B82F6]"
+                />
+              </div>
+            )}
+          </div>
+          <div className={boxCls}>
+            <span className={notchCls}>Year</span>
+            <AnimatedSelect
+              value={year}
+              onChange={setYear}
+              options={yearOptions}
+              className="flex h-full w-full items-center rounded-[10px] bg-transparent pl-3 pr-8 text-sm font-medium text-[#0F172A]"
+            />
+          </div>
+          <div className={boxCls}>
+            <span className={notchCls}>Site</span>
+            <AnimatedSelect
+              value={site}
+              onChange={setSite}
+              options={sites}
+              className="flex h-full w-full items-center rounded-[10px] bg-transparent pl-3 pr-8 text-sm font-medium text-[#0F172A]"
+            />
+          </div>
+          <div className={boxCls}>
+            <span className={notchCls}>Charts</span>
+            <AnimatedSelect
+              value={chartFilter}
+              onChange={setChartFilter}
+              options={chartOptions}
+              className="flex h-full w-full items-center rounded-[10px] bg-transparent pl-3 pr-8 text-sm font-medium"
+              textStyle={{ color: chartFilter === 'All Charts' ? '#94A3B8' : '#0F172A' }}
+            />
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleRefresh}
+          title="Refresh charts"
+          className="flex shrink-0 items-center justify-center self-stretch rounded-[10px] border border-[#CBD5E1] bg-white text-slate-700 transition hover:bg-slate-50 active:scale-95 lg:self-auto"
+          style={{ width: 40, height: 40 }}
+        >
+          <RefreshCw className={`h-4 w-4 ${spinning ? 'refresh-spin' : ''}`} />
+        </button>
+        <button
+          type="button"
+          onClick={resetFilters}
+          title="Reset Filters"
+          className="flex shrink-0 items-center justify-center self-stretch rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-[12px] font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95 lg:self-auto"
+          style={{ height: 40 }}
+        >
+          Reset
+        </button>
+      </div>
+
+      {/* KPI Cards Grid */}
+      <div className="relative z-10 grid grid-cols-1 gap-[14px] sm:grid-cols-2 lg:grid-cols-5">
+        {kpis.map((k, idx) => {
+          const Icon = k.icon;
+          return (
+            <div
+              key={k.label}
+              className="dash-fade-up flex items-center border border-[#E2E8F0] bg-white transition-all duration-200 hover:border-[#063626]/40 hover:bg-[#F8FAFC]"
+              style={{
+                borderRadius: 12,
+                padding: '14px 18px',
+                animationDelay: `${idx * 130}ms`,
+                gap: 14,
+              }}
+            >
+              <span
+                className="flex shrink-0 items-center justify-center"
                 style={{
-                  borderRadius: 12,
-                  padding: '14px 18px',
-                  animationDelay: `${idx * 130}ms`,
-                  gap: 14,
+                  width: 40,
+                  height: 40,
+                  borderRadius: 10,
+                  backgroundColor: k.bg,
+                  border: `1px solid ${k.badgeBorder}`,
+                  color: k.color,
                 }}
               >
-                <span
-                  className="flex shrink-0 items-center justify-center"
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 10,
-                    backgroundColor: k.bg,
-                    border: `1px solid ${k.badgeBorder}`,
-                    color: k.color,
-                  }}
-                >
-                  <Icon className="h-[19px] w-[19px]" />
-                </span>
-                <div className="min-w-0">
-                  <div className="text-[20px] font-extrabold leading-tight text-[#0F172A]">
-                    <CountUp value={k.value} refreshKey={refreshKey} />
-                  </div>
-                  <div
-                    className="truncate text-[10.5px] font-bold uppercase text-[#475569]"
-                    style={{ letterSpacing: '0.05em' }}
-                  >
-                    {k.label}
-                  </div>
-                  <div className="mt-0.5 truncate text-[12px] font-medium text-[#64748B]">{k.caption}</div>
+                <Icon className="h-[19px] w-[19px]" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[20px] font-extrabold leading-tight text-[#0F172A]">
+                  <CountUp value={k.value} refreshKey={refreshKey} />
                 </div>
+                <div
+                  className="truncate text-[10.5px] font-bold uppercase text-[#475569]"
+                  style={{ letterSpacing: '0.05em' }}
+                >
+                  {k.label}
+                </div>
+                <div className="mt-0.5 truncate text-[12px] font-medium text-[#64748B]">{k.caption}</div>
               </div>
-            );
-          })}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Charts Grid */}
+      <div className="flex flex-col gap-[16px]">
+        {/* Row 1 */}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 items-stretch">
+          {/* Column 1: Workforce by Department */}
+          {showWorkforce && (
+            <div className="min-h-[360px] h-full flex flex-col justify-between">
+              <ChartCard title="WORKFORCE BY DEPARTMENT" index={nextIdx()} pdfId="workforce" className="h-full">
+                <div className="flex-1 flex items-center justify-center">
+                  <DonutChart segments={deptSegments} mounted={mounted} centerLabel="Employees" />
+                </div>
+              </ChartCard>
+            </div>
+          )}
+
+          {/* Column 2: Gender Distribution */}
+          {showWorkforce && (
+            <div className="min-h-[360px] h-full flex flex-col justify-between">
+              <ChartCard title="GENDER DISTRIBUTION" index={nextIdx()} pdfId="gender" className="h-full">
+                <div className="flex-1 flex items-center justify-center">
+                  <DonutChart segments={genderSegments} mounted={mounted} centerLabel="Total Workforce" />
+                </div>
+              </ChartCard>
+            </div>
+          )}
         </div>
 
-        {/* Charts Grid */}
-        <div className="flex flex-col gap-[16px]">
-          {/* Row 1 */}
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 items-stretch">
-            {/* Column 1: Workforce by Department */}
-            {showWorkforce && (
-              <div className="min-h-[360px] h-full flex flex-col justify-between">
-                <ChartCard title="WORKFORCE BY DEPARTMENT" index={nextIdx()} pdfId="workforce" className="h-full">
-                  <div className="flex-1 flex items-center justify-center">
-                    <DonutChart segments={deptSegments} mounted={mounted} centerLabel="Employees" />
+        {/* Row 2 */}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 items-stretch">
+          {/* Column 1: Open / Closed Status */}
+          {showSafety && (
+            <div className="min-h-[360px] h-full flex flex-col justify-between">
+              <ChartCard title="Open / Closed Status" index={nextIdx()} plainTitle pdfId="openclosed" className="h-full">
+                <div className="flex-1 flex flex-col items-center justify-center gap-2">
+                  <div className="mb-3 flex items-center justify-center gap-5">
+                    <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155]">
+                      <span className="h-[10px] w-[10px] rounded-[3px]" style={{ backgroundColor: '#198754' }} />
+                      Closed
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155]">
+                      <span className="h-[10px] w-[10px] rounded-[3px]" style={{ backgroundColor: '#C5A45D' }} />
+                      Open
+                    </span>
                   </div>
-                </ChartCard>
-              </div>
-            )}
-
-            {/* Column 2: Gender Distribution */}
-            {showWorkforce && (
-              <div className="min-h-[360px] h-full flex flex-col justify-between">
-                <ChartCard title="GENDER DISTRIBUTION" index={nextIdx()} pdfId="gender" className="h-full">
-                  <div className="flex-1 flex items-center justify-center">
-                    <DonutChart segments={genderSegments} mounted={mounted} centerLabel="Total Workforce" />
-                  </div>
-                </ChartCard>
-              </div>
-            )}
-          </div>
-
-          {/* Row 2 */}
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 items-stretch">
-            {/* Column 1: Open / Closed Status */}
-            {showSafety && (
-              <div className="min-h-[360px] h-full flex flex-col justify-between">
-                <ChartCard title="Open / Closed Status" index={nextIdx()} plainTitle pdfId="openclosed" className="h-full">
-                  <div className="flex-1 flex flex-col items-center justify-center gap-2">
-                    <div className="mb-3 flex items-center justify-center gap-5">
-                      <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155]">
-                        <span className="h-[10px] w-[10px] rounded-[3px]" style={{ backgroundColor: '#198754' }} />
-                        Closed
-                      </span>
-                      <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#334155]">
-                        <span className="h-[10px] w-[10px] rounded-[3px]" style={{ backgroundColor: '#C5A45D' }} />
-                        Open
-                      </span>
-                    </div>
-                    <div className="flex flex-col w-full max-w-[340px]">
-                      {[...openClosed].reverse().map((row, rowIdx) => (
-                        <div
-                          key={row.label}
-                          className="group relative flex items-start gap-2 rounded-md px-1 py-1.5 transition-colors duration-150 hover:bg-[rgba(148,163,184,0.16)]"
-                        >
-                          <div className="w-[84px] shrink-0 pt-1 text-right text-[12.5px] font-bold leading-tight text-[#1E293B]">{row.label}</div>
-                          <div className="relative flex-1">
-                            {ocAxis.ticks.map((t) => (
-                              <span
-                                key={t}
-                                className="absolute inset-y-0"
-                                style={{
-                                  left: `${(t / ocAxis.axisMax) * 100}%`,
-                                  width: 1,
-                                  backgroundImage: 'linear-gradient(to bottom, #E2E8F0 55%, transparent 45%)',
-                                  backgroundSize: '1px 6px',
-                                  backgroundRepeat: 'repeat-y',
-                                }}
-                              />
-                            ))}
-                            <div
-                              className="relative mb-1 flex h-[22px] items-center"
+                  <div className="flex flex-col w-full max-w-[340px]">
+                    {[...openClosed].reverse().map((row, rowIdx) => (
+                      <div
+                        key={row.label}
+                        className="group relative flex items-start gap-2 rounded-md px-1 py-1.5 transition-colors duration-150 hover:bg-[rgba(148,163,184,0.16)]"
+                      >
+                        <div className="w-[84px] shrink-0 pt-1 text-right text-[12.5px] font-bold leading-tight text-[#1E293B]">{row.label}</div>
+                        <div className="relative flex-1">
+                          {ocAxis.ticks.map((t) => (
+                            <span
+                              key={t}
+                              className="absolute inset-y-0"
                               style={{
-                                width: mounted ? `${(row.closed / ocAxis.axisMax) * 100}%` : '0%',
-                                minWidth: row.closed > 0 ? 22 : 0,
-                                backgroundColor: '#198754',
-                                borderRadius: '0 5px 5px 0',
-                                transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
-                                transitionDelay: `${rowIdx * 160}ms`,
+                                left: `${(t / ocAxis.axisMax) * 100}%`,
+                                width: 1,
+                                backgroundImage: 'linear-gradient(to bottom, #E2E8F0 55%, transparent 45%)',
+                                backgroundSize: '1px 6px',
+                                backgroundRepeat: 'repeat-y',
                               }}
-                            >
-                              {row.closed > 0 && <span className="w-full text-center text-[12px] font-bold text-white">{row.closed}</span>}
-                            </div>
-                            <div
-                              className="relative flex h-[22px] items-center"
-                              style={{
-                                width: mounted ? `${(row.open / ocAxis.axisMax) * 100}%` : '0%',
-                                minWidth: row.open > 0 ? 22 : 0,
-                                backgroundColor: '#C5A45D',
-                                borderRadius: '0 5px 5px 0',
-                                transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
-                                transitionDelay: `${rowIdx * 160 + 90}ms`,
-                              }}
-                            >
-                              {row.open > 0 && <span className="w-full text-center text-[12px] font-bold text-white">{row.open}</span>}
-                            </div>
+                            />
+                          ))}
+                          <div
+                            className="relative mb-1 flex h-[22px] items-center"
+                            style={{
+                              width: mounted ? `${(row.closed / ocAxis.axisMax) * 100}%` : '0%',
+                              minWidth: row.closed > 0 ? 22 : 0,
+                              backgroundColor: '#198754',
+                              borderRadius: '0 5px 5px 0',
+                              transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
+                              transitionDelay: `${rowIdx * 160}ms`,
+                            }}
+                          >
+                            {row.closed > 0 && <span className="w-full text-center text-[12px] font-bold text-white">{row.closed}</span>}
                           </div>
                           <div
-                            className="pointer-events-none absolute -top-2 left-1/2 z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[10px] bg-white px-[14px] py-[10px] opacity-0 shadow-[0_8px_22px_rgba(15,23,42,0.14)] transition-all duration-150 group-hover:opacity-100"
-                            style={{ border: '1px solid #E2E8F0' }}
+                            className="relative flex h-[22px] items-center"
+                            style={{
+                              width: mounted ? `${(row.open / ocAxis.axisMax) * 100}%` : '0%',
+                              minWidth: row.open > 0 ? 22 : 0,
+                              backgroundColor: '#C5A45D',
+                              borderRadius: '0 5px 5px 0',
+                              transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
+                              transitionDelay: `${rowIdx * 160 + 90}ms`,
+                            }}
                           >
-                            <div className="text-[12px] font-bold text-[#0F172A]">{row.label}</div>
-                            <div className="mt-0.5 flex items-center gap-3 text-[11.5px] text-[#334155]">
-                              <span className="flex items-center gap-1">
-                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#198754' }} />
-                                Closed: <span className="font-bold text-[#0F172A]">{row.closed}</span>
-                              </span>
-                              <span className="flex items-center gap-1">
-                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#C5A45D' }} />
-                                Open: <span className="font-bold text-[#0F172A]">{row.open}</span>
-                              </span>
-                            </div>
+                            {row.open > 0 && <span className="w-full text-center text-[12px] font-bold text-white">{row.open}</span>}
                           </div>
                         </div>
+                        <div
+                          className="pointer-events-none absolute -top-2 left-1/2 z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[10px] bg-white px-[14px] py-[10px] opacity-0 shadow-[0_8px_22px_rgba(15,23,42,0.14)] transition-all duration-150 group-hover:opacity-100"
+                          style={{ border: '1px solid #E2E8F0' }}
+                        >
+                          <div className="text-[12px] font-bold text-[#0F172A]">{row.label}</div>
+                          <div className="mt-0.5 flex items-center gap-3 text-[11.5px] text-[#334155]">
+                            <span className="flex items-center gap-1">
+                              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#198754' }} />
+                              Closed: <span className="font-bold text-[#0F172A]">{row.closed}</span>
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: '#C5A45D' }} />
+                              Open: <span className="font-bold text-[#0F172A]">{row.open}</span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="relative ml-[98px] mt-1 h-4">
+                      {ocAxis.ticks.map((t) => (
+                        <span key={t} className="absolute -translate-x-1/2 text-[10px] font-medium text-[#94A3B8]" style={{ left: `${(t / ocAxis.axisMax) * 100}%` }}>
+                          {t}
+                        </span>
                       ))}
-                      <div className="relative ml-[98px] mt-1 h-4">
-                        {ocAxis.ticks.map((t) => (
-                          <span key={t} className="absolute -translate-x-1/2 text-[10px] font-medium text-[#94A3B8]" style={{ left: `${(t / ocAxis.axisMax) * 100}%` }}>
+                    </div>
+                  </div>
+                </div>
+              </ChartCard>
+            </div>
+          )}
+
+          {/* Column 2: Social & Welfare Distribution */}
+          {showWorkforce && (
+            <div className="min-h-[360px] h-full flex flex-col justify-between">
+              <ChartCard title="Social & Welfare Distribution" index={nextIdx()} plainTitle showDrag pdfId="social" className="h-full">
+                <div className="flex-1 flex flex-col items-center justify-center gap-2 w-full">
+                  <div className="flex flex-col gap-1 w-full max-w-[380px]">
+                    {socialWelfareRows.map((row, rowIdx) => (
+                      <div
+                        key={row.label}
+                        className="group relative flex items-center gap-2 rounded-md px-1 py-1.5 transition-colors duration-150 hover:bg-[rgba(148,163,184,0.18)]"
+                      >
+                        <div className="w-[128px] shrink-0 truncate text-right text-[12.5px] font-bold text-[#1E293B]">{row.label}</div>
+                        <span className="self-stretch" style={{ width: 1, backgroundColor: '#CBD5E1' }} />
+                        <div className="relative h-[24px] flex-1">
+                          {swAxis.ticks.map((t) => (
+                            <span
+                              key={t}
+                              className="absolute inset-y-0"
+                              style={{
+                                left: `${(t / swAxis.axisMax) * 100}%`,
+                                width: 1,
+                                backgroundImage: 'linear-gradient(to bottom, #E2E8F0 55%, transparent 45%)',
+                                backgroundSize: '1px 6px',
+                                backgroundRepeat: 'repeat-y',
+                              }}
+                            />
+                          ))}
+                          <div
+                            className="relative h-full"
+                            style={{
+                              width: mounted ? `${(row.value / swAxis.axisMax) * 100}%` : '0%',
+                              maxWidth: '92%',
+                              backgroundColor: row.color,
+                              borderRadius: '0 5px 5px 0',
+                              transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
+                              transitionDelay: `${rowIdx * 160}ms`,
+                            }}
+                          />
+                          <span
+                            className="absolute top-1/2 -translate-y-1/2 text-[13px] font-bold text-[#0F172A] transition-opacity duration-500"
+                            style={{
+                              left: `min(calc(${(row.value / swAxis.axisMax) * 100}% + 8px), calc(100% - 14px))`,
+                              opacity: mounted ? 1 : 0,
+                              transitionDelay: `${420 + rowIdx * 160}ms`,
+                            }}
+                          >
+                            {row.value}
+                          </span>
+                        </div>
+                        <div
+                          className="pointer-events-none absolute -top-2 left-1/2 z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[10px] bg-white px-[14px] py-[10px] opacity-0 shadow-[0_8px_22px_rgba(15,23,42,0.14)] transition-all duration-150 group-hover:opacity-100"
+                          style={{ border: '1px solid #E2E8F0' }}
+                        >
+                          <div className="text-[12px] font-bold text-[#0F172A]">{row.label}</div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[#334155]">
+                            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: row.color }} />
+                            Count: <span className="font-bold text-[#0F172A]">{row.value}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="flex items-center gap-2 px-1 mt-2">
+                      <div className="w-[128px] shrink-0" />
+                      <span className="mx-1" style={{ width: 1 }} />
+                      <div className="relative h-4 flex-1">
+                        {swAxis.ticks.map((t) => (
+                          <span key={t} className="absolute -translate-x-1/2 text-[10px] font-medium text-[#94A3B8]" style={{ left: `${(t / swAxis.axisMax) * 100}%` }}>
                             {t}
                           </span>
                         ))}
                       </div>
                     </div>
                   </div>
-                </ChartCard>
-              </div>
-            )}
-
-            {/* Column 2: Social & Welfare Distribution */}
-            {showWorkforce && (
-              <div className="min-h-[360px] h-full flex flex-col justify-between">
-                <ChartCard title="Social & Welfare Distribution" index={nextIdx()} plainTitle showDrag pdfId="social" className="h-full">
-                  <div className="flex-1 flex flex-col items-center justify-center gap-2 w-full">
-                    <div className="flex flex-col gap-1 w-full max-w-[380px]">
-                      {socialWelfareRows.map((row, rowIdx) => (
-                        <div
-                          key={row.label}
-                          className="group relative flex items-center gap-2 rounded-md px-1 py-1.5 transition-colors duration-150 hover:bg-[rgba(148,163,184,0.18)]"
-                        >
-                          <div className="w-[128px] shrink-0 truncate text-right text-[12.5px] font-bold text-[#1E293B]">{row.label}</div>
-                          <span className="self-stretch" style={{ width: 1, backgroundColor: '#CBD5E1' }} />
-                          <div className="relative h-[24px] flex-1">
-                            {swAxis.ticks.map((t) => (
-                              <span
-                                key={t}
-                                className="absolute inset-y-0"
-                                style={{
-                                  left: `${(t / swAxis.axisMax) * 100}%`,
-                                  width: 1,
-                                  backgroundImage: 'linear-gradient(to bottom, #E2E8F0 55%, transparent 45%)',
-                                  backgroundSize: '1px 6px',
-                                  backgroundRepeat: 'repeat-y',
-                                }}
-                              />
-                            ))}
-                            <div
-                              className="relative h-full"
-                              style={{
-                                width: mounted ? `${(row.value / swAxis.axisMax) * 100}%` : '0%',
-                                maxWidth: '92%',
-                                backgroundColor: row.color,
-                                borderRadius: '0 5px 5px 0',
-                                transition: 'width 1800ms cubic-bezier(0.22, 1, 0.36, 1)',
-                                transitionDelay: `${rowIdx * 160}ms`,
-                              }}
-                            />
-                            <span
-                              className="absolute top-1/2 -translate-y-1/2 text-[13px] font-bold text-[#0F172A] transition-opacity duration-500"
-                              style={{
-                                left: `min(calc(${(row.value / swAxis.axisMax) * 100}% + 8px), calc(100% - 14px))`,
-                                opacity: mounted ? 1 : 0,
-                                transitionDelay: `${420 + rowIdx * 160}ms`,
-                              }}
-                            >
-                              {row.value}
-                            </span>
-                          </div>
-                          <div
-                            className="pointer-events-none absolute -top-2 left-1/2 z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[10px] bg-white px-[14px] py-[10px] opacity-0 shadow-[0_8px_22px_rgba(15,23,42,0.14)] transition-all duration-150 group-hover:opacity-100"
-                            style={{ border: '1px solid #E2E8F0' }}
-                          >
-                            <div className="text-[12px] font-bold text-[#0F172A]">{row.label}</div>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[#334155]">
-                              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: row.color }} />
-                              Count: <span className="font-bold text-[#0F172A]">{row.value}</span>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                      <div className="flex items-center gap-2 px-1 mt-2">
-                        <div className="w-[128px] shrink-0" />
-                        <span className="mx-1" style={{ width: 1 }} />
-                        <div className="relative h-4 flex-1">
-                          {swAxis.ticks.map((t) => (
-                            <span key={t} className="absolute -translate-x-1/2 text-[10px] font-medium text-[#94A3B8]" style={{ left: `${(t / swAxis.axisMax) * 100}%` }}>
-                              {t}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </ChartCard>
-              </div>
-            )}
-          </div>
+                </div>
+              </ChartCard>
+            </div>
+          )}
         </div>
+      </div>
 
       {pdfOpen && (
         <div
@@ -1233,14 +1234,10 @@ export const OverallDashboard: React.FC<OverallDashboardProps> = ({ recordsByMod
               Compiling live KPIs, workforce metrics, and analytics charts into PDF
             </p>
             <div className="mt-5 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-              <div
-                className="h-full rounded-full"
-                style={{ width: `${pdfProgress}%`, backgroundColor: '#063626', transition: 'width 60ms linear' }}
-              />
+              <div className="h-full rounded-full bg-[#063626] animate-pulse" />
             </div>
-            <div className="mt-2 flex w-full items-center justify-between text-[12px] font-semibold text-[#475569]">
-              <span>{Math.round(pdfProgress)}%</span>
-              <span>{pdfProgress >= 100 ? 'Finalizing PDF...' : `${Math.ceil(((100 - pdfProgress) / 100) * 5)}s remaining`}</span>
+            <div className="mt-2 flex w-full items-center justify-center text-[12px] font-semibold text-[#475569]">
+              <span>Generating PDF...</span>
             </div>
           </div>
         </div>
